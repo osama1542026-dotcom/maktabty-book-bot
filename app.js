@@ -116,7 +116,7 @@ async function onText(env, chat, text) {
   if (fb) {
     const rows = kb(fb.books, 'h');
     if (fb.total > 8) rows.push([{ text: 'المزيد ➡️', callback_data: `m:${fieldKey(q)}:8` }]);
-    return tg(env, 'sendMessage', { chat_id: chat, text: `${fb.total} كتاب في المجال ده من هنداوي. اختار:`, reply_markup: { inline_keyboard: rows } }).then((r) => (tg(env, 'sendMessage', { chat_id: chat, text: 'أو اختار مجال تاني من تحت 👇', reply_markup: MENU }), r));
+    return tg(env, 'sendMessage', { chat_id: chat, text: `${fb.total} كتاب في المجال ده من هنداوي. اختار:`, reply_markup: { inline_keyboard: rows } });
   }
   let h = [], a = [], g = [];
   try { h = searchHindawi(q) || []; } catch (e) { h = []; }
@@ -167,8 +167,8 @@ export default {
     const allowed = (env.ALLOWED_USER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (allowed.length && !(from && allowed.includes(String(from.id)))) return new Response('ok');
     try {
-      if (u.message && u.message.text) { try { await onText(env, u.message.chat.id, u.message.text); } catch (e) { await tg(env, 'sendMessage', { chat_id: u.message.chat.id, text: 'حصلت مشكلة مؤقتة في البحث. جرب تاني بعد شوية.' }); } }
-      else if (u.callback_query) await onButton(env, u.callback_query);
+      if (u.message && u.message.text) { try { const r = await onText(env, u.message.chat.id, u.message.text); return new Response(JSON.stringify({ ok: true, diag: r })); } catch (e) { await tg(env, 'sendMessage', { chat_id: u.message.chat.id, text: 'حصلت مشكلة مؤقتة في البحث. جرب تاني بعد شوية.' }); return new Response(JSON.stringify({ err: String(e && e.message) })); } }
+      else if (u.callback_query) { const r = await onButton(env, u.callback_query); return new Response(JSON.stringify({ ok: true, diag: r })); }
     } catch (e) { console.log('err', e.message); return new Response(JSON.stringify({ err: String(e && e.message) })); }
     return new Response(JSON.stringify({ ok: true }));
   },
