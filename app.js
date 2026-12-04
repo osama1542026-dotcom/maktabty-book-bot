@@ -124,8 +124,8 @@ async function onText(env, chat, text) {
   if (st[0].status === 'fulfilled' && st[0].value) a = st[0].value;
   if (st[1].status === 'fulfilled' && st[1].value) g = st[1].value;
   const rows = [...kb(h, 'h'), ...kb(a, 'a'), ...kb(g, 'g')];
-  if (!rows.length) return tg(env, 'sendMessage', { chat_id: chat, text: `ملقتش نسخة مجانية من «${q}» في هنداوي ولا أرشيف الإنترنت ولا جوتنبرج.\nجرب اسم تاني، أو اسم المؤلف لوحده، أو المجال (روايات، تاريخ، فلسفة، شعر، مسرحيات...).` });
-  return tg(env, 'sendMessage', { chat_id: chat, text: 'لقيت دول (هنداوي، أرشيف الإنترنت، جوتنبرج). اختار:', reply_markup: { inline_keyboard: rows.slice(0, 14) } });
+  if (!rows.length) return tg(env, 'sendMessage', { chat_id: chat, text: `ملقتش نسخة مجانية من «${q}» في هنداوي ولا أرشيف الإنترنت ولا جوتنبرج.\nجرب اسم تاني، أو اسم المؤلف لوحده، أو اختار مجال من تحت 👇`, reply_markup: MENU });
+  return tg(env, 'sendMessage', { chat_id: chat, text: 'لقيت دول (هنداوي، أرشيف الإنترنت، جوتنبرج). اختار:', reply_markup: { inline_keyboard: rows.slice(0, 14) } }).then((r) => (tg(env, 'sendMessage', { chat_id: chat, text: 'أو اختار مجال من تحت 👇', reply_markup: MENU }), r));
 }
 
 async function onButton(env, cq) {
