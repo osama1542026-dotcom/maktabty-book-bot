@@ -54,6 +54,86 @@ const label = (b) => {
   return b.author ? `${t} - ${b.author.slice(0, 25)}` : t;
 };
 
+const btnText = (b) => { const t = String(b.title || '').split(':')[0].trim(); const s = b.author ? `${t} — ${b.author}` : t; return s.slice(0, 60); };
+const safeName = (t) => String(t || '').replace(/[\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'book';
+const STATE = new Map();
+const PAGE = 8;
+
+function mkKb(items, total, off, backAuthors) {
+  const rows = [];
+  for (let i = 0; i < items.length; i += 2) {
+    const row = [{ text: items[i] }];
+    if (items[i + 1]) row.push({ text: items[i + 1] });
+    rows.push(row);
+  }
+  const nav = [];
+  if (off + PAGE < total) nav.push({ text: 'المزيد ➡️' });
+  if (backAuthors) nav.push({ text: 'رجوع للمؤلفين ↩️' });
+  nav.push({ text: 'رجوع للمجالات ↩️' });
+  rows.push(nav);
+  return { keyboard: rows, resize_keyboard: true, is_persistent: true };
+}
+const UNK = 'مؤلفون متنوعون';
+const auName = (b) => (b.author && b.author.trim()) || UNK;
+function catPool(cat) { const cats = CATS[cat] || [cat]; return BOOKS.filter((b) => b.cats.some((c) => cats.includes(c))); }
+function authorList(cat) {
+  const m = new Map();
+  for (const b of catPool(cat)) { const k = auName(b); m.set(k, (m.get(k) || 0) + 1); }
+  return [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'ar'));
+}
+const auBtn = ([n, c]) => `✍️ ${n.slice(0, 40)} (${c})`;
+function authorKb(cat, off) { const l = authorList(cat); return { kb: mkKb(l.slice(off, off + PAGE).map(auBtn), l.length, off, false), total: l.length }; }
+function authorBooks(cat, author, off) { const p = catPool(cat).filter((b) => auName(b) === author); return { books: p.slice(off, off + PAGE), total: p.length }; }
+function bookKb(cat, author, off) { const r = authorBooks(cat, author, off); return { kb: mkKb(r.books.map((b) => btnText(b)), r.total, off, true), total: r.total, n: r.books.length }; }
+
+async function sendDocNamed(env, chat, url, title, caption) {
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' } });
+    if (!r.ok || !r.body) return await tg(env, 'sendDocument', { chat_id: chat, document: url, caption });
+    const len = Number(r.headers.get('content-length') || 0);
+    if (len > 48 * 1024 * 1024) return { ok: false };
+    const boundary = '----b' + Math.random().toString(16).slice(2);
+    const enc = new TextEncoder();
+    const name = safeName(title) + '.pdf';
+    const head = enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n${chat}\r\n--${boundary}\r\nContent-Disposition: form-data; name="caption"\r\n\r\n${caption}\r\n--${boundary}\r\nContent-Disposition: form-data; name="document"; filename="${name}"\r\nContent-Type: application/pdf\r\n\r\n`);
+    const tail = enc.encode(`\r\n--${boundary}--\r\n`);
+    const reader = r.body.getReader();
+    let sent = false;
+    const stream = new ReadableStream({
+      start(c) { c.enqueue(head); },
+      async pull(c) {
+        const { done, value } = await reader.read();
+        if (!done) { c.enqueue(value); return; }
+        if (!sent) { sent = true; c.enqueue(tail); return; }
+        c.close();
+      },
+    });
+    const up = await fetch(API(env.BOT_TOKEN, 'sendDocument'), { method: 'POST', headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }, body: stream });
+    const j = await up.json();
+    if (j && j.ok) return j;
+    return await tg(env, 'sendDocument', { chat_id: chat, document: url, caption });
+  } catch (e) {
+    try { return await tg(env, 'sendDocument', { chat_id: chat, document: url, caption }); } catch (e2) { return { ok: false }; }
+  }
+}
+
+async function sendBook(env, chat, kind, id) {
+  try {
+    const { title, author, blurb, url } = await resolve(kind, id);
+    const capParts = [title];
+    if (author) capParts.push(author);
+    if (blurb) capParts.push(blurb);
+    const caption = capParts.join('\n').slice(0, 1000);
+    if (!url) throw new Error('no file');
+    const r = await sendDocNamed(env, chat, url, title, caption);
+    if (!r.ok) {
+      await tg(env, 'sendMessage', { chat_id: chat, text: `معلش، مقدرتش أبعت «${title}» هنا (الملف كبير). جرب كتاب تاني.` });
+    }
+  } catch (e) {
+    await tg(env, 'sendMessage', { chat_id: chat, text: `حصلت مشكلة (${e.message}). جرب كتاب تاني.` });
+  }
+}
+
 async function searchArchive(q, limit = 5) {
   try {
     const tq = q.replace(/['"():]/g, ' ').trim();
@@ -128,15 +208,49 @@ async function onText(env, chat, text) {
   if (q === '/start' || q === '/help') return tg(env, 'sendMessage', { chat_id: chat, text: 'أهلا 👋\n' + HELP, reply_markup: MENU });
   if (q === '/menu' || q === 'القائمة' || q === 'القائمه') return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
   if (norm(q).replace(/[^\p{L}\p{N} ]/gu, '').trim().length < 2) return tg(env, 'sendMessage', { chat_id: chat, text: HELP });
-  const fb = fieldBooks(q);
-  if (fb) {
-    const rows = kb(fb.books, 'h');
-    const st = await Promise.allSettled([searchArchive(q, 4)]);
-    const extra = st[0].status === 'fulfilled' && st[0].value ? st[0].value : [];
-    for (const b of extra) { const d = `a:${b.id}`; if (d.length <= 60) rows.push([{ text: label(b), callback_data: d }]); }
-    if (fb.total > 8) rows.push([{ text: 'المزيد ➡️', callback_data: `m:${fieldKey(q)}:8` }]);
-    return tg(env, 'sendMessage', { chat_id: chat, text: `${fb.total} كتاب في المجال ده من هنداوي + ${extra.length} من أرشيف الإنترنت. اختار:`, reply_markup: { inline_keyboard: rows.slice(0, 16) } });
+  if (q === 'المزيد ➡️' || q === 'المزيد') {
+    const st0 = STATE.get(chat);
+    if (!st0) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
+    const off = st0.off + PAGE;
+    if (st0.lvl === 'a') {
+      const r = authorKb(st0.cat, off);
+      if (off >= r.total) return tg(env, 'sendMessage', { chat_id: chat, text: 'دول آخر المؤلفين.', reply_markup: authorKb(st0.cat, st0.off).kb });
+      STATE.set(chat, { ...st0, off });
+      return tg(env, 'sendMessage', { chat_id: chat, text: 'كمان مؤلفين:', reply_markup: r.kb });
+    }
+    const r = bookKb(st0.cat, st0.author, off);
+    if (!r.n) return tg(env, 'sendMessage', { chat_id: chat, text: 'دي آخر كتب المؤلف ده.', reply_markup: bookKb(st0.cat, st0.author, st0.off).kb });
+    STATE.set(chat, { ...st0, off });
+    return tg(env, 'sendMessage', { chat_id: chat, text: 'كمان كتب:', reply_markup: r.kb });
   }
+  if (q === 'رجوع للمؤلفين ↩️') {
+    const st0 = STATE.get(chat);
+    if (!st0) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU });
+    STATE.set(chat, { lvl: 'a', cat: st0.cat, off: 0 });
+    return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مؤلف 👇', reply_markup: authorKb(st0.cat, 0).kb });
+  }
+  if (q === 'رجوع للمجالات ↩️' || q === 'رجوع') { STATE.delete(chat); return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU }); }
+  if (q.startsWith('✍️ ')) {
+    const nm = q.slice(3).replace(/\s*\(\d+\)\s*$/, '').trim();
+    const st0 = STATE.get(chat);
+    let cat = st0 && st0.cat;
+    const has = (c) => catPool(c).some((b) => auName(b).slice(0, 40) === nm);
+    if (!cat || !has(cat)) cat = Object.keys(CATS).find(has);
+    if (cat) {
+      const full = catPool(cat).map(auName).find((n) => n.slice(0, 40) === nm);
+      STATE.set(chat, { lvl: 'b', cat, author: full, off: 0 });
+      const r = bookKb(cat, full, 0);
+      return tg(env, 'sendMessage', { chat_id: chat, text: `${r.total} كتاب لـ ${full}. اختار 👇`, reply_markup: r.kb });
+    }
+  }
+  const fk = fieldKey(q);
+  if (fk) {
+    STATE.set(chat, { lvl: 'a', cat: fk, off: 0 });
+    const r = authorKb(fk, 0);
+    return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(fk).length} كتاب عند ${r.total} مؤلف في «${q}». اختار مؤلف 👇`, reply_markup: r.kb });
+  }
+  const exact = BOOKS.find((b) => norm(b.title) === norm(q)) || BOOKS.find((b) => norm(btnText(b)) === norm(q));
+  if (exact) { await sendBook(env, chat, 'h', exact.id); return { ok: true }; }
   let h = [], a = [], g = [];
   try { h = searchHindawi(q) || []; } catch (e) { h = []; }
   const st = await Promise.allSettled([searchArchive(q), searchGutenberg(q)]);
@@ -162,16 +276,7 @@ async function onButton(env, cq) {
     return tg(env, 'sendMessage', { chat_id: chat, text: 'كمان:', reply_markup: { inline_keyboard: rows } });
   }
   try {
-    const { title, author, blurb, url } = await resolve(kind, rest);
-    const capParts = [title];
-    if (author) capParts.push(author);
-    if (blurb) capParts.push(blurb);
-    const caption = capParts.join('\n').slice(0, 1000);
-    if (!url) throw new Error('no file');
-    const r = await tg(env, 'sendDocument', { chat_id: chat, document: url, caption });
-    if (!r.ok) {
-      await tg(env, 'sendMessage', { chat_id: chat, text: `معلش، مقدرتش أبعت «${title}» هنا (الملف كبير). جرب كتاب تاني.` });
-    }
+    await sendBook(env, chat, kind, rest);
   } catch (e) {
     await tg(env, 'sendMessage', { chat_id: chat, text: `حصلت مشكلة (${e.message}). جرب كتاب تاني.` });
   }
