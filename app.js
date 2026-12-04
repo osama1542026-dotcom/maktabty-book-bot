@@ -115,8 +115,11 @@ async function onText(env, chat, text) {
   const fb = fieldBooks(q);
   if (fb) {
     const rows = kb(fb.books, 'h');
+    const st = await Promise.allSettled([searchArchive(q, 4)]);
+    const extra = st[0].status === 'fulfilled' && st[0].value ? st[0].value : [];
+    for (const b of extra) { const d = `a:${b.id}`; if (d.length <= 60) rows.push([{ text: label(b), callback_data: d }]); }
     if (fb.total > 8) rows.push([{ text: 'المزيد ➡️', callback_data: `m:${fieldKey(q)}:8` }]);
-    return tg(env, 'sendMessage', { chat_id: chat, text: `${fb.total} كتاب في المجال ده من هنداوي. اختار:`, reply_markup: { inline_keyboard: rows } });
+    return tg(env, 'sendMessage', { chat_id: chat, text: `${fb.total} كتاب في المجال ده من هنداوي + ${extra.length} من أرشيف الإنترنت. اختار:`, reply_markup: { inline_keyboard: rows.slice(0, 16) } });
   }
   let h = [], a = [], g = [];
   try { h = searchHindawi(q) || []; } catch (e) { h = []; }
