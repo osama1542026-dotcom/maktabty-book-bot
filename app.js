@@ -47,6 +47,8 @@ function fieldKey(word) {
   return null;
 }
 
+const strip = (h) => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+const cut = (t, n) => { const s = strip(t); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; };
 const label = (b) => {
   const t = b.title.split(':')[0].slice(0, 45);
   return b.author ? `${t} - ${b.author.slice(0, 25)}` : t;
@@ -80,13 +82,23 @@ async function resolve(kind, id) {
   if (kind === 'h') {
     const b = BOOKS.find((x) => x.id === id);
     if (!b) throw new Error('unknown book');
-    return { title: b.title, url: `https://downloads.hindawi.org/books/${id}.pdf`, page: `https://www.hindawi.org/books/${id}/` };
+    let blurb = '';
+    try {
+      const r = await fetch(`https://www.hindawi.org/books/${id}/`, { headers: { 'user-agent': 'Mozilla/5.0' } });
+      if (r.ok) {
+        const h = await r.text();
+        const m = h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i) || h.match(/<div[^>]+class=["'][^"']*description[^"']*["'][^>]*>([\s\S]{0,800}?)<\/div>/i);
+        if (m) blurb = cut(m[1], 260);
+      }
+    } catch (e) {}
+    return { title: b.title, author: b.author || '', blurb, url: `https://downloads.hindawi.org/books/${id}.pdf`, page: `https://www.hindawi.org/books/${id}/` };
   }
   if (kind === 'g') {
     const j = await (await fetch(`https://gutendex.com/books/${id}`)).json();
     const f = j.formats || {};
-    const url = f['application/epub+zip'] || f['application/pdf'] || `https://www.gutenberg.org/ebooks/${id}`;
-    return { title: j.title || 'gutenberg-' + id, url, page: `https://www.gutenberg.org/ebooks/${id}` };
+    const url = f['application/pdf'] || f['application/epub+zip'] || '';
+    const au = ((j.authors && j.authors[0] && j.authors[0].name) || '').replace(/,.*/, '');
+    return { title: j.title || 'gutenberg-' + id, author: au, blurb: cut((j.subjects || []).slice(0, 2).join(' · '), 160), url, page: `https://www.gutenberg.org/ebooks/${id}` };
   }
   if (kind === 'a') {
     const md = await (await fetch(`https://archive.org/metadata/${id}`)).json();
@@ -95,7 +107,11 @@ async function resolve(kind, id) {
     if (!files.length) throw new Error('no downloadable file');
     let t = (md.metadata || {}).title || id;
     if (Array.isArray(t)) t = t[0];
-    return { title: String(t), url: `https://archive.org/download/${id}/${encodeURIComponent(files[0].name)}`, page: `https://archive.org/details/${id}` };
+    let au = (md.metadata || {}).creator || '';
+    if (Array.isArray(au)) au = au[0];
+    let bl = (md.metadata || {}).description || '';
+    if (Array.isArray(bl)) bl = bl[0];
+    return { title: String(t), author: String(au || ''), blurb: cut(bl, 260), url: `https://archive.org/download/${id}/${encodeURIComponent(files[0].name)}`, page: `https://archive.org/details/${id}` };
   }
   throw new Error('bad kind');
 }
@@ -146,10 +162,15 @@ async function onButton(env, cq) {
     return tg(env, 'sendMessage', { chat_id: chat, text: 'كمان:', reply_markup: { inline_keyboard: rows } });
   }
   try {
-    const { title, url, page } = await resolve(kind, rest);
-    const r = await tg(env, 'sendDocument', { chat_id: chat, document: url, caption: `${title}\nالمصدر: ${page}`.slice(0, 1000) });
+    const { title, author, blurb, url } = await resolve(kind, rest);
+    const capParts = [title];
+    if (author) capParts.push(author);
+    if (blurb) capParts.push(blurb);
+    const caption = capParts.join('\n').slice(0, 1000);
+    if (!url) throw new Error('no file');
+    const r = await tg(env, 'sendDocument', { chat_id: chat, document: url, caption });
     if (!r.ok) {
-      await tg(env, 'sendMessage', { chat_id: chat, text: `${title}\nمقدرتش أبعته هنا (الملف كبير أو الموقع منع التحميل). حمّله من هنا:\n${url}\nصفحة الكتاب: ${page}` });
+      await tg(env, 'sendMessage', { chat_id: chat, text: `معلش، مقدرتش أبعت «${title}» هنا (الملف كبير). جرب كتاب تاني.` });
     }
   } catch (e) {
     await tg(env, 'sendMessage', { chat_id: chat, text: `حصلت مشكلة (${e.message}). جرب كتاب تاني.` });
