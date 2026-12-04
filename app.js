@@ -1,0 +1,175 @@
+const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
+const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.';
+
+const DIAC = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+const norm = (s) => (s || '').replace(DIAC, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
+
+const CATS = {
+  'ادب': ['literature', 'literary.criticism'], 'روايات': ['novels'], 'رواية': ['novels'],
+  'تاريخ': ['history'], 'فلسفه': ['philosophy'], 'علوم': ['science'], 'علم': ['science'],
+  'نفس': ['psychology'], 'تنميه': ['psychology', 'business'], 'اطفال': ['children.stories'],
+  'مسرحيات': ['plays'], 'بوليسي': ['detective.fiction'], 'شعر': ['poetry'], 'اقتصاد': ['economics'],
+  'سياسه': ['politics'], 'سير': ['biographies'], 'تراجم': ['biographies'], 'رحلات': ['travel.literature'],
+  'فنون': ['arts'], 'لغه': ['linguistics'], 'خيال علمي': ['science.fiction'], 'جغرافيا': ['geography'],
+  'تكنولوجيا': ['technology'], 'ادارة': ['business'], 'اعمال': ['business'], 'اجتماع': ['social.sciences'],
+  'نقد': ['literary.criticism'], 'قصص': ['children.stories'], 'كتب دينيه': ['religions'],
+};
+
+const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'تنمية' }], [{ text: 'قصص' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }]], resize_keyboard: true, is_persistent: true };
+const BOOKS = RAW.map(([id, title, author, cats]) => ({ id, title, author, cats: cats.split(' :: '), key: norm(title + ' ' + author) }));
+
+function searchHindawi(q, limit = 8) {
+  const toks = norm(q).split(' ').filter((t) => t.length > 1);
+  if (!toks.length) return [];
+  const nq = norm(q);
+  const out = [];
+  for (const b of BOOKS) {
+    if (toks.every((t) => b.key.includes(t))) out.push([toks.length * 10 - b.title.length / 100 + (norm(b.title).includes(nq) ? 3 : 0), b]);
+  }
+  out.sort((x, y) => y[0] - x[0]);
+  return out.slice(0, limit).map((x) => x[1]);
+}
+
+function fieldBooks(word, offset = 0, n = 8) {
+  const nq = norm(word);
+  let cats = null;
+  for (const [k, v] of Object.entries(CATS)) {
+    if ([k, 'كتب ' + k, 'مجال ' + k, 'كتب ' + k + ' عربيه'].includes(nq)) { cats = v; break; }
+  }
+  if (!cats) return null;
+  const pool = BOOKS.filter((b) => b.cats.some((c) => cats.includes(c)));
+  return { books: pool.slice(offset, offset + n), total: pool.length };
+}
+
+function fieldKey(word) {
+  const nq = norm(word);
+  for (const k of Object.keys(CATS)) if ([k, 'كتب ' + k, 'مجال ' + k, 'كتب ' + k + ' عربيه'].includes(nq)) return k;
+  return null;
+}
+
+const label = (b) => {
+  const t = b.title.split(':')[0].slice(0, 45);
+  return b.author ? `${t} - ${b.author.slice(0, 25)}` : t;
+};
+
+async function searchArchive(q, limit = 5) {
+  try {
+    const tq = q.replace(/['"():]/g, ' ').trim();
+    const query = `(title:(${tq}) OR creator:(${tq})) AND mediatype:texts AND -collection:inlibrary AND -collection:printdisabled`;
+    const u = new URL('https://archive.org/advancedsearch.php');
+    u.searchParams.set('q', query);
+    for (const f of ['identifier', 'title', 'creator']) u.searchParams.append('fl[]', f);
+    u.searchParams.set('rows', String(limit));
+    u.searchParams.set('output', 'json');
+    const j = await (await fetch(u)).json();
+    const toks = norm(q).split(' ').filter((t) => t.length > 1);
+    return j.response.docs
+      .map((d) => ({ id: d.identifier, title: String(d.title || '').slice(0, 80), author: String(d.creator || '').slice(0, 40) }))
+      .filter((b) => { const k = norm(b.title + ' ' + b.author); return toks.length ? toks.some((t) => k.includes(t)) : true; });
+  } catch (e) { return []; }
+}
+
+async function searchGutenberg(q, limit = 4) {
+  try {
+    const j = await (await fetch('https://gutendex.com/books/?search=' + encodeURIComponent(q))).json();
+    return j.results.slice(0, limit).map((b) => ({ id: String(b.id), title: (b.title || '').slice(0, 80), author: ((b.authors && b.authors[0] && b.authors[0].name) || '').slice(0, 40) }));
+  } catch (e) { return []; }
+}
+
+async function resolve(kind, id) {
+  if (kind === 'h') {
+    const b = BOOKS.find((x) => x.id === id);
+    if (!b) throw new Error('unknown book');
+    return { title: b.title, url: `https://downloads.hindawi.org/books/${id}.pdf`, page: `https://www.hindawi.org/books/${id}/` };
+  }
+  if (kind === 'g') {
+    const j = await (await fetch(`https://gutendex.com/books/${id}`)).json();
+    const f = j.formats || {};
+    const url = f['application/epub+zip'] || f['application/pdf'] || `https://www.gutenberg.org/ebooks/${id}`;
+    return { title: j.title || 'gutenberg-' + id, url, page: `https://www.gutenberg.org/ebooks/${id}` };
+  }
+  if (kind === 'a') {
+    const md = await (await fetch(`https://archive.org/metadata/${id}`)).json();
+    const files = (md.files || []).filter((f) => /\.(pdf|epub)$/i.test(f.name) && !f.private);
+    files.sort((a, b) => (/\.pdf$/i.test(a.name) ? 0 : 1) - (/\.pdf$/i.test(b.name) ? 0 : 1) || Number(a.size || 0) - Number(b.size || 0));
+    if (!files.length) throw new Error('no downloadable file');
+    let t = (md.metadata || {}).title || id;
+    if (Array.isArray(t)) t = t[0];
+    return { title: String(t), url: `https://archive.org/download/${id}/${encodeURIComponent(files[0].name)}`, page: `https://archive.org/details/${id}` };
+  }
+  throw new Error('bad kind');
+}
+
+async function tg(env, method, body) {
+  const r = await fetch(API(env.BOT_TOKEN, method), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json();
+}
+
+const kb = (books, kind) => books.map((b) => [{ text: label(b), callback_data: `${kind}:${b.id}` }]);
+
+async function onText(env, chat, text) {
+  let q = text.trim().replace(/^(كتاب|كتب)\s*[:：]\s*/, '');
+  if (q === '/start' || q === '/help') return tg(env, 'sendMessage', { chat_id: chat, text: 'أهلا 👋\n' + HELP, reply_markup: MENU });
+  if (q === '/menu' || q === 'القائمة' || q === 'القائمه') return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
+  if (norm(q).replace(/[^\p{L}\p{N} ]/gu, '').trim().length < 2) return tg(env, 'sendMessage', { chat_id: chat, text: HELP });
+  const fb = fieldBooks(q);
+  if (fb) {
+    const rows = kb(fb.books, 'h');
+    if (fb.total > 8) rows.push([{ text: 'المزيد ➡️', callback_data: `m:${fieldKey(q)}:8` }]);
+    return tg(env, 'sendMessage', { chat_id: chat, text: `${fb.total} كتاب في المجال ده من هنداوي. اختار:`, reply_markup: { inline_keyboard: rows } }).then((r) => (tg(env, 'sendMessage', { chat_id: chat, text: 'أو اختار مجال تاني من تحت 👇', reply_markup: MENU }), r));
+  }
+  let h = [], a = [], g = [];
+  try { h = searchHindawi(q) || []; } catch (e) { h = []; }
+  const st = await Promise.allSettled([searchArchive(q), searchGutenberg(q)]);
+  if (st[0].status === 'fulfilled' && st[0].value) a = st[0].value;
+  if (st[1].status === 'fulfilled' && st[1].value) g = st[1].value;
+  const rows = [...kb(h, 'h'), ...kb(a, 'a'), ...kb(g, 'g')];
+  if (!rows.length) return tg(env, 'sendMessage', { chat_id: chat, text: `ملقتش نسخة مجانية من «${q}» في هنداوي ولا أرشيف الإنترنت ولا جوتنبرج.\nجرب اسم تاني، أو اسم المؤلف لوحده، أو المجال (روايات، تاريخ، فلسفة، شعر، مسرحيات...).` });
+  return tg(env, 'sendMessage', { chat_id: chat, text: 'لقيت دول (هنداوي، أرشيف الإنترنت، جوتنبرج). اختار:', reply_markup: { inline_keyboard: rows.slice(0, 14) } });
+}
+
+async function onButton(env, cq) {
+  const chat = cq.message.chat.id;
+  await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id });
+  const i = cq.data.indexOf(':');
+  const kind = cq.data.slice(0, i), rest = cq.data.slice(i + 1);
+  if (kind === 'm') {
+    const j = rest.lastIndexOf(':');
+    const word = rest.slice(0, j), off = Number(rest.slice(j + 1));
+    const fb = fieldBooks(word, off);
+    if (!fb) return;
+    const rows = kb(fb.books, 'h');
+    if (off + 8 < fb.total) rows.push([{ text: 'المزيد ➡️', callback_data: `m:${word}:${off + 8}` }]);
+    return tg(env, 'sendMessage', { chat_id: chat, text: 'كمان:', reply_markup: { inline_keyboard: rows } });
+  }
+  try {
+    const { title, url, page } = await resolve(kind, rest);
+    const r = await tg(env, 'sendDocument', { chat_id: chat, document: url, caption: `${title}\nالمصدر: ${page}`.slice(0, 1000) });
+    if (!r.ok) {
+      await tg(env, 'sendMessage', { chat_id: chat, text: `${title}\nمقدرتش أبعته هنا (الملف كبير أو الموقع منع التحميل). حمّله من هنا:\n${url}\nصفحة الكتاب: ${page}` });
+    }
+  } catch (e) {
+    await tg(env, 'sendMessage', { chat_id: chat, text: `حصلت مشكلة (${e.message}). جرب كتاب تاني.` });
+  }
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname === '/setup') {
+      const r = await tg(env, 'setWebhook', { url: url.origin + '/hook', secret_token: env.WEBHOOK_SECRET, drop_pending_updates: true, allowed_updates: ['message', 'callback_query'] });
+      return new Response(JSON.stringify(r));
+    }
+    if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
+    if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
+    const u = await req.json();
+    const from = (u.message && u.message.from) || (u.callback_query && u.callback_query.from);
+    const allowed = (env.ALLOWED_USER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (allowed.length && !(from && allowed.includes(String(from.id)))) return new Response('ok');
+    try {
+      if (u.message && u.message.text) { try { await onText(env, u.message.chat.id, u.message.text); } catch (e) { await tg(env, 'sendMessage', { chat_id: u.message.chat.id, text: 'حصلت مشكلة مؤقتة في البحث. جرب تاني بعد شوية.' }); } }
+      else if (u.callback_query) await onButton(env, u.callback_query);
+    } catch (e) { console.log('err', e.message); return new Response(JSON.stringify({ err: String(e && e.message) })); }
+    return new Response(JSON.stringify({ ok: true }));
+  },
+};
