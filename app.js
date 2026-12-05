@@ -1,11 +1,32 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.';
 
-const BUILD = 'welcome-v5 reply-keyboard-only 2026-12-05T20:05Z';
+const BUILD = 'welcome-v6 religion-law 2026-12-05T20:30Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
 const REQ_MARK = '📩 اطلب كتاب';
+const IH = 'https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main';
+const REL = [['تفسير', 'tafsir', 728011], ['حديث', 'hadith', 132381], ['فقه', 'fiqh', 199946], ['سيرة', 'seera', 795], ['عقيدة', 'aqeeda', 192525], ['أذكار وأدعية', 'adhkar', 728014], ['علوم القرآن', 'quran', 192742], ['فتاوى', 'fatawa', 816379]];
+const REL_MENU = { keyboard: [[{ text: '📖 تفسير' }, { text: '📖 حديث' }], [{ text: '📖 فقه' }, { text: '📖 سيرة' }], [{ text: '📖 عقيدة' }, { text: '📖 أذكار وأدعية' }], [{ text: '📖 علوم القرآن' }, { text: '📖 فتاوى' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
+const LAW = [["دستور جمهورية مصر العربية 2014 (المعدّل)", "https://www.elections.eg/images/pdfs/laws/Constitution_2014.pdf"], ["قانون العمل رقم 14 لسنة 2025", "https://eta.gov.eg/sites/default/files/2026-03/law.no_.14.of_.2025.pdf"], ["قانون العمل رقم 12 لسنة 2003 (ملغى بقانون 14 لسنة 2025)", "https://www.eta.gov.eg/sites/default/files/2024-10/law-12-2003.pdf"], ["القانون المدني رقم 131 لسنة 1948", "https://portal.eta.gov.eg/sites/default/files/2024-10/law-131-1948.pdf"], ["قانون العقوبات رقم 58 لسنة 1937", "https://faolex.fao.org/docs/pdf/egy243762.pdf"], ["قانون الإجراءات الجنائية رقم 150 لسنة 1950", "https://menarights.org/sites/default/files/2016-11/EGY_code%20of%20criminal%20procedure_1950_AR.pdf"], ["قانون السجل التجاري رقم 34 لسنة 1976", "https://portal.eta.gov.eg/sites/default/files/2024-10/law-34-1976.pdf"], ["قانون تنظيم مباشرة الحقوق السياسية رقم 45 لسنة 2014", "https://www.elections.eg/images/pdfs/laws/PoliRights-2014-45.pdf.pdf"], ["قانون مجلس النواب رقم 46 لسنة 2014", "https://www.elections.eg/images/pdfs/laws/prlaman-46-2014.pdf"], ["قانون مجلس الشيوخ رقم 141 لسنة 2020", "https://www.elections.eg/images/pdfs/laws/Senate-2020-141.pdf.pdf"], ["قانون الهيئة الوطنية للانتخابات رقم 198 لسنة 2017", "https://www.elections.eg/images/pdfs/laws/NEAlaw-2017-198.pdf.pdf"]];
+async function showLaw(env, chat) {
+  const rows = LAW.map(([t], i) => [{ text: t.slice(0, 60), callback_data: 'l:' + i }]);
+  return tg(env, 'sendMessage', { chat_id: chat, text: '⚖️ قوانين مصرية بنصوصها الرسمية (من مواقع حكومية ومنظمات رسمية). دوس على القانون ينزل PDF:', reply_markup: { inline_keyboard: rows } });
+}
+async function ihJson(path) { const r = await fetch(IH + '/' + path, { headers: { 'user-agent': 'Mozilla/5.0' } }); return r.json(); }
+const ihAuthor = (b) => { const a = (b.prepared_by || []).find((p) => p.kind === 'author') || (b.prepared_by || [])[0]; return a ? String(a.title || '').slice(0, 30) : ''; };
+async function showRel(env, chat, key, page) {
+  const r = REL.find((x) => x[1] === key);
+  if (!r) return;
+  const d = await ihJson(`get-category-items/${r[2]}/books/ar/ar/${page}/10/json`);
+  const items = (d.data || []).filter((b) => (b.attachments || []).some((a) => /pdf/i.test(a.extension_type)));
+  if (!items.length) return tg(env, 'sendMessage', { chat_id: chat, text: 'مفيش كتب كمان في القسم ده.', reply_markup: REL_MENU });
+  const rows = items.map((b) => [{ text: (String(b.title || '').slice(0, 42) + (ihAuthor(b) ? ' - ' + ihAuthor(b) : '')).slice(0, 64), callback_data: 'i:' + b.id }]);
+  const L = d.links || {};
+  if (L.next) rows.push([{ text: 'المزيد ➡️', callback_data: `r:${key}:${page + 1}` }]);
+  return tg(env, 'sendMessage', { chat_id: chat, text: `📖 ${r[0]}: ${L.total_items || ''} كتاب (من إسلام هاوس). صفحة ${page} من ${L.pages_number || 1}. دوس على الكتاب ينزل PDF:`, reply_markup: { inline_keyboard: rows } });
+}
 const SEEN = new Set();
 const REQ = new Map();
 const sendWelcome = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: WELCOME, reply_markup: MENU });
@@ -136,7 +157,12 @@ async function sendBook(env, chat, kind, id) {
     if (blurb) capParts.push(blurb);
     const caption = capParts.join('\n').slice(0, 1000);
     if (!url) throw new Error('no file');
-    const r = await sendDocNamed(env, chat, url, title, caption);
+    let r;
+    if (kind === 'i' && arguments.length >= 0) {
+      r = { ok: true };
+      const fl = (await resolve('i', id)).files;
+      for (let k = 0; k < fl.length; k++) { const rr = await sendDocNamed(env, chat, fl[k].url, fl.length > 1 ? title + ' ' + (k + 1) : title, fl.length > 1 ? caption + '\n' + String(fl[k].description || '').slice(0, 120) : caption); if (!rr.ok) r = rr; }
+    } else r = await sendDocNamed(env, chat, url, title, caption);
     if (!r.ok) {
       await tg(env, 'sendMessage', { chat_id: chat, text: `معلش، مقدرتش أبعت «${title}» هنا (الملف كبير). جرب كتاب تاني.` });
     }
@@ -183,6 +209,12 @@ async function resolve(kind, id) {
       }
     } catch (e) {}
     return { title: b.title, author: b.author || '', blurb, url: `https://downloads.hindawi.org/books/${id}.pdf`, page: `https://www.hindawi.org/books/${id}/` };
+  }
+  if (kind === 'i') {
+    const b = await ihJson(`get-item/${id}/ar/json`);
+    const files = (b.attachments || []).filter((a) => /pdf/i.test(a.extension_type)).slice(0, 5);
+    if (!files.length) throw new Error('no pdf');
+    return { title: String(b.title || 'book'), author: ihAuthor(b), blurb: '', url: files[0].url, files, page: '' };
   }
   if (kind === 'g') {
     const j = await (await fetch(`https://gutendex.com/books/${id}`)).json();
@@ -274,6 +306,10 @@ async function onText(env, chat, text, msg) {
       return tg(env, 'sendMessage', { chat_id: chat, text: `${r.total} كتاب لـ ${full}. اختار 👇`, reply_markup: r.kb });
     }
   }
+  if (norm(q) === norm('كتب دينية') || norm(q) === 'كتب دينيه') return tg(env, 'sendMessage', { chat_id: chat, text: '🕌 اختار قسم من الكتب الدينية 👇', reply_markup: REL_MENU });
+  const rel = REL.find((x) => norm(q) === norm('📖 ' + x[0]));
+  if (rel) { STATE.delete(chat); return showRel(env, chat, rel[1], 1); }
+  if (norm(q) === 'قانون' || norm(q) === 'قوانين' || norm(q) === 'كتب قانون' || norm(q) === 'كتب قانونيه') return showLaw(env, chat);
   const fk = fieldKey(q);
   if (fk) {
     STATE.set(chat, { lvl: 'a', cat: fk, off: 0 });
@@ -302,6 +338,8 @@ async function onButton2(env, cq, chat) {
   const i = cq.data.indexOf(':');
   const kind = cq.data.slice(0, i), rest = cq.data.slice(i + 1);
   if (kind === 'c') return onText(env, chat, rest, null);
+  if (kind === 'r') { const j = rest.lastIndexOf(':'); return showRel(env, chat, rest.slice(0, j), Number(rest.slice(j + 1)) || 1); }
+  if (kind === 'l') { const x = LAW[Number(rest)]; if (!x) return; const rr = await sendDocNamed(env, chat, x[1], x[0], x[0]); if (!rr.ok) await tg(env, 'sendMessage', { chat_id: chat, text: 'معلش، مقدرتش أبعت الملف. جرب تاني.' }); return rr; }
   if (kind === 'n') {
     if (rest === 'browse') { await tg(env, 'sendMessage', { chat_id: chat, text: '📖 اختار مجال:', reply_markup: CAT_KB }); return tg(env, 'sendMessage', { chat_id: chat, text: 'أو اكتب اسم أي مجال أو كتاب.', reply_markup: MENU }); }
     if (rest === 'search') return tg(env, 'sendMessage', { chat_id: chat, text: '🔎 اكتب اسم الكتاب أو المؤلف في رسالة (مثال: نجيب محفوظ):', reply_markup: MENU });
