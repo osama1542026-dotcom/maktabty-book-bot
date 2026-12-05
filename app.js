@@ -1,6 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.';
 
+const BUILD = 'welcome-v2 open-access 2026-12-05T17:12Z';
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nدوس على زرار من تحت، أو اكتب اسم كتاب أو مؤلف وأنا أدوّر.';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
 const REQ_MARK = '📩 اطلب كتاب';
@@ -222,6 +223,7 @@ async function onText(env, chat, text, msg) {
   }
   let q = text.trim().replace(/^(كتاب|كتب)\s*[:：]\s*/, '');
   if (q === '/start') { await sendWelcome(env, chat); return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); }
+  if (q === '/version') return tg(env, 'sendMessage', { chat_id: chat, text: 'build: ' + BUILD });
   if (q === '/help') return tg(env, 'sendMessage', { chat_id: chat, text: HELP, reply_markup: WELCOME_KB });
   if (first && !fieldKey(q)) { await sendWelcome(env, chat); }
   if (q === '/menu' || q === 'القائمة' || q === 'القائمه') return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
@@ -314,6 +316,7 @@ export default {
       const r = await tg(env, 'setWebhook', { url: url.origin + '/hook', secret_token: env.WEBHOOK_SECRET, drop_pending_updates: true, allowed_updates: ['message', 'callback_query'] });
       return new Response(JSON.stringify(r));
     }
+    if (url.pathname === '/version') return new Response('build: ' + BUILD);
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
     const u = await req.json();
