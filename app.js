@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
-const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.';
+const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v8 covers 2026-12-05T21:10Z';
+const BUILD = 'welcome-v9 adultstories 2026-12-05T22:50Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -73,13 +73,16 @@ const CATS = {
   'سياسه': ['politics'], 'سير': ['biographies'], 'تراجم': ['biographies'], 'رحلات': ['travel.literature'],
   'فنون': ['arts'], 'لغه': ['linguistics'], 'خيال علمي': ['science.fiction'], 'جغرافيا': ['geography'],
   'تكنولوجيا': ['technology'], 'ادارة': ['business'], 'اعمال': ['business'], 'اجتماع': ['social.sciences'],
-  'نقد': ['literary.criticism'], 'قصص': ['children.stories'], 'كتب دينيه': ['religions'],
+  'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'],
 };
 
-const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'تنمية' }], [{ text: 'قصص' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: 'روايات مترجمة' }, { text: 'قصص أطفال' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }]], resize_keyboard: true, is_persistent: true };
+const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
+const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
+const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
 const BOOKS = RAW.map(([id, title, author, cats]) => ({ id, title, author, cats: cats.split(' :: '), key: norm(title + ' ' + author) }));
 const FOREIGN = ["ألفونس دنري", "ألكسندر ديماس", "ألفونس دو لامارتين", "ميشيل زيفاكو", "جول ماري", "بونسون دو ترايل", "يوهان فولفجانج جوته", "ويليام شكسبير", "وليم شيكسبير", "ثورنتن هال", "ألفريد دي موسيه", "موليير", "فولتير", "أوسكار وايلد", "ميخائيل أرتزيباشيف", "جون جالسورذي", "هنريك إبسن", "بيار كورناي", "ليو تولستوي", "الكونتيسة دي سيجور", "إدموند روستان", "تشارلز ديكنز", "مارك توين", "هنري غيز", "جان راسين", "سوفوكليس", "أوجين بريو", "تشارلتن", "هوميروس", "برتولد برشت", "جوتهولد إفرايم ليسنج", "بيتي سميث", "مايكل موربورجو", "دايف إيجرز", "روبرت بار", "ثورنتون دبليو برجس", "جول فيرن", "فيكتور هوجو", "كوري دوكتورو", "أليس مونرو", "هربرت جورج ويلز", "روث نستفولد", "آرثر كونان دويل", "جوزفين تاي", "هارييت بيتشر ستو", "بي دي جيمس", "جورج أورويل", "إدوارد بيدج ميتشل", "هانس كريستيان أندرسن", "جين ستراتون بورتر", "فرجينيا وولف", "فرانسيس هودجسون بيرنت", "يوهان ديفيد فيس", "ماري شيلي", "روبرت لويس ستيفنسون", "هاورد بيل", "إدوارد فيليبس أوبنهايم", "هيتايروس", "جوزيف كونراد", "ويلا كاثر", "إدجار آلان بو", "برام ستوكر", "جاك فوتريل", "هيرمان ميلفيل", "جي إم باري", "هيو لوفتينج", "هوجو جيرنزباك", "إيما أوركزي", "ميغل أنخل أستورياس", "أولدس هكسلي", "جون هوايتنج", "والتر سكوت", "جورج كيلي", "جيمس فينيمور كوبر", "لويزا ماي ألكوت", "الأخوان جريم", "دانيال ديفو", "يوكيو ميشيما", "جاك لندن", "توم مادوكس", "سونبين", "إديث نسبيت", "يوهانا شبيري", "فريدريك إتش مارتنز", "ستيفن كرين", "أنتونيا فيرينباخ", "جيروم كيه جيروم", "لويس برومفيلد", "أرنو جايجر", "إدوين إبوت", "تشينوا أتشيبي", "روديارد كبلينج", "أنتونيا سوزان بيات", "إثيل لينا وايت", "مايكل ديفيد لوكاس", "كيمبرلي رينولدز", "جون دوس باسوس", "إرنست همينجواي", "أولاف ستيبلدون"].map(norm);
-const FICT = ['novels', 'detective.fiction', 'science.fiction', 'plays', 'children.stories', 'literature'];
+const FICT = ['novels', 'detective.fiction', 'science.fiction', 'plays', 'literature'];
 for (const b of BOOKS) { if (b.cats.some((c) => FICT.includes(c)) && FOREIGN.some((f) => norm(b.author).includes(f))) b.cats.push('translated'); }
 
 function searchHindawi(q, limit = 8) {
@@ -330,10 +333,10 @@ async function onText(env, chat, text, msg) {
   if (q === 'رجوع للمؤلفين ↩️') {
     const st0 = STATE.get(chat);
     if (!st0) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU });
-    STATE.set(chat, { lvl: 'a', cat: st0.cat, off: 0 });
+    STATE.set(chat, { lvl: 'a', cat: st0.cat, off: 0, adult: !!st0.adult });
     return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مؤلف 👇', reply_markup: authorKb(st0.cat, 0).kb });
   }
-  if (q === 'رجوع للمجالات ↩️' || q === 'رجوع') { STATE.delete(chat); return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU }); }
+  if (q === 'رجوع للمجالات ↩️' || q === 'رجوع') { const stb = STATE.get(chat); STATE.delete(chat); if (stb && stb.adult) return showAdult(env, chat); return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU }); }
   if (q.startsWith('✍️ ')) {
     const nm = q.slice(3).replace(/\s*\(\d+\)\s*$/, '').trim();
     const st0 = STATE.get(chat);
@@ -342,7 +345,7 @@ async function onText(env, chat, text, msg) {
     if (!cat || !has(cat)) cat = Object.keys(CATS).find(has);
     if (cat) {
       const full = catPool(cat).map(auName).find((n) => n.slice(0, 40) === nm);
-      STATE.set(chat, { lvl: 'b', cat, author: full, off: 0 });
+      STATE.set(chat, { lvl: 'b', cat, author: full, off: 0, adult: !!(st0 && st0.adult) });
       const r = bookKb(cat, full, 0);
       return tg(env, 'sendMessage', { chat_id: chat, text: `${r.total} كتاب لـ ${full}. اختار 👇`, reply_markup: r.kb });
     }
@@ -352,6 +355,9 @@ async function onText(env, chat, text, msg) {
   const rel = REL.find((x) => norm(q) === norm('📖 ' + x[0]));
   if (rel) { STATE.delete(chat); return showRel(env, chat, rel[1], 1); }
   if (norm(q) === 'قانون' || norm(q) === 'قوانين' || norm(q) === 'كتب قانون' || norm(q) === 'كتب قانونيه') return showLaw(env, chat);
+  if (['قصص وروايات للكبار', 'قصص وروايات', 'قصص للكبار', 'قصص الكبار', 'قصص'].includes(norm(q))) { STATE.delete(chat); return showAdult(env, chat); }
+  const ad = ADULT.find((x) => norm(q) === norm(x[2] + ' ' + x[1]) || norm(q) === norm(x[1]));
+  if (ad) { STATE.set(chat, { lvl: 'a', cat: ad[0], off: 0, adult: true }); const r = authorKb(ad[0], 0); return tg(env, 'sendMessage', { chat_id: chat, text: `📕 ${ad[1]}: ${catPool(ad[0]).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
   const fk = fieldKey(q);
   if (fk) {
     STATE.set(chat, { lvl: 'a', cat: fk, off: 0 });
