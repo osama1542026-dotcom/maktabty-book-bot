@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v10 psychology-philosophy 2026-12-06T01:45Z';
+const BUILD = 'welcome-v11 all-fields 2026-12-06T02:10Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -76,7 +76,7 @@ const CATS = {
   'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'], 'علم النفس': ['psychology'], 'الفلسفه': ['philosophy'], 'كتب فلسفه': ['philosophy'],
 };
 
-const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }]], resize_keyboard: true, is_persistent: true };
 const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
 const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
@@ -180,10 +180,22 @@ function mkKb(items, total, off, backAuthors) {
 const SECT = { 'علم النفس': ['psychology', '🧠 علم النفس'], 'الفلسفة': ['philosophy', '🏛️ الفلسفة'] };
 const sectKeyByCat = (cat) => Object.keys(SECT).find((k) => SECT[k][0] === cat) || null;
 const SECT_ALIAS = { 'نفس': 'علم النفس', 'سيكولوجيه': 'علم النفس', 'فلسفه': 'الفلسفة' };
-function sectHub(env, chat, key) {
-  const [cat, label] = SECT[key];
-  STATE.set(chat, { lvl: 's', cat, off: 0 });
+const CATALOG = [['روايات', 'novels'], ['أدب وقصص', 'literature'], ['قصص أطفال', 'children.stories'], ['شعر', 'poetry'], ['مسرحيات', 'plays'], ['بوليسي', 'detective.fiction'], ['خيال علمي', 'science.fiction'], ['نقد أدبي', 'literary.criticism'], ['رحلات', 'travel.literature'], ['تاريخ', 'history'], ['تراجم وسير', 'biographies'], ['فلسفة', 'philosophy'], ['علم نفس', 'psychology'], ['علوم اجتماعية', 'social.sciences'], ['اقتصاد', 'economics'], ['سياسة', 'politics'], ['إدارة أعمال', 'business'], ['علوم', 'science'], ['تكنولوجيا', 'technology'], ['جغرافيا', 'geography'], ['فنون', 'arts'], ['ألسنيات', 'linguistics'], ['صحة', 'health'], ['بيئة', 'environmental.sciences'], ['أديان', 'religions']];
+function showCat(env, chat, cat, label) {
+  STATE.set(chat, { lvl: 's', cat, label, off: 0 });
   return tg(env, 'sendMessage', { chat_id: chat, text: `${label}: ${catPool(cat).length} كتاب — عربي ومترجم من هنداوي.\nاختار من تحت 👇`, reply_markup: { keyboard: [[{ text: '📚 كل الكتب' }, { text: '✍️ حسب المؤلف' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true } });
+}
+const sectHub = (env, chat, key) => showCat(env, chat, SECT[key][0], SECT[key][1]);
+const HUB_PAGE = 8;
+function showHub(env, chat, off) {
+  const items = CATALOG.slice(off, off + HUB_PAGE);
+  const rows = items.map(([label, cat], i) => [{ text: `${label} (${catPool(cat).length}) 〔c:${off + i}〕` }]);
+  const nav = [];
+  if (off + HUB_PAGE < CATALOG.length) nav.push({ text: 'المزيد ➡️' });
+  nav.push({ text: 'رجوع للمجالات ↩️' });
+  rows.push(nav);
+  STATE.set(chat, { lvl: 'h', off });
+  return tg(env, 'sendMessage', { chat_id: chat, text: '📚 كل المجالات — اختار مجال 👇', reply_markup: { keyboard: rows, resize_keyboard: true, is_persistent: true } });
 }
 function flatKb(cat, off) {
   const pool = catPool(cat);
@@ -360,6 +372,7 @@ async function onText(env, chat, text, msg) {
   const mk = text.trim().match(/〔([a-z]):([^〕]+)〕\s*$/);
   if (mk) {
     const mkind = mk[1], mrest = mk[2];
+    if (mkind === 'c') { const cc = CATALOG[Number(mrest)]; if (cc) return showCat(env, chat, cc[1], cc[0]); return; }
     if (mkind === 'r') { const j = mrest.lastIndexOf(':'); return showRel(env, chat, mrest.slice(0, j), Number(mrest.slice(j + 1)) || 1); }
     if (mkind === 'l') { const x = LAW[Number(mrest)]; if (!x) return; await sendCover(env, chat, null, x[0], 'نص رسمي'); const rr = await sendDocNamed(env, chat, x[1], x[0], x[0]); if (!rr.ok) await tg(env, 'sendMessage', { chat_id: chat, text: 'معلش، مقدرتش أبعت الملف. جرب تاني.' }); return rr; }
     await sendBook(env, chat, mkind, mrest); return { ok: true };
@@ -374,6 +387,7 @@ async function onText(env, chat, text, msg) {
   if (q === 'المزيد ➡️' || q === 'المزيد') {
     const st0 = STATE.get(chat);
     if (!st0) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
+    if (st0.lvl === 'h') return showHub(env, chat, (st0.off || 0) + HUB_PAGE);
     const off = st0.off + PAGE;
     if (st0.lvl === 'f') {
       const rf = flatKb(st0.cat, off);
@@ -398,7 +412,8 @@ async function onText(env, chat, text, msg) {
     STATE.set(chat, { lvl: 'a', cat: st0.cat, off: 0, adult: !!st0.adult });
     return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مؤلف 👇', reply_markup: authorKb(st0.cat, 0).kb });
   }
-  if (q === 'رجوع للمجالات ↩️' || q === 'رجوع') { const stb = STATE.get(chat); STATE.delete(chat); if (stb && stb.adult) return showAdult(env, chat); const skb = stb && (stb.lvl === 's' || stb.lvl === 'f') && sectKeyByCat(stb.cat); if (skb) return sectHub(env, chat, skb); return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU }); }
+  if (q === 'رجوع للمجالات ↩️' || q === 'رجوع') { const stb = STATE.get(chat); STATE.delete(chat); if (stb && stb.adult) return showAdult(env, chat); if (stb && stb.lvl === 's') return showHub(env, chat, 0);
+    if (stb && stb.cat && ['f', 'a'].includes(stb.lvl)) return showCat(env, chat, stb.cat, stb.label || (CATALOG.find((x) => x[1] === stb.cat) || [stb.cat])[0]); return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU }); }
   if (q.startsWith('✍️ ')) {
     const nm = q.slice(3).replace(/\s*\(\d+\)\s*$/, '').trim();
     const st0 = STATE.get(chat);
@@ -420,10 +435,11 @@ async function onText(env, chat, text, msg) {
   if (['قصص وروايات للكبار', 'قصص وروايات', 'قصص للكبار', 'قصص الكبار', 'قصص'].includes(norm(q))) { STATE.delete(chat); return showAdult(env, chat); }
   const ad = ADULT.find((x) => norm(q) === norm(x[2] + ' ' + x[1]) || norm(q) === norm(x[1]));
   if (ad) { STATE.set(chat, { lvl: 'a', cat: ad[0], off: 0, adult: true }); const r = authorKb(ad[0], 0); return tg(env, 'sendMessage', { chat_id: chat, text: `📕 ${ad[1]}: ${catPool(ad[0]).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
+  if (['كل المجالات', 'المجالات', 'كل الاقسام', 'الأقسام'].some((x) => norm(q) === norm(x))) return showHub(env, chat, 0);
   const sk = Object.keys(SECT).find((k) => [k, k.replace(/^ال/, ''), 'كتب ' + k, 'قسم ' + k].some((x) => norm(q) === norm(x))) || SECT_ALIAS[norm(q)];
   if (sk) { STATE.set(chat, { lvl: 's', cat: SECT[sk][0], off: 0 }); return sectHub(env, chat, sk); }
-  if (q === '📚 كل الكتب') { const stx = STATE.get(chat); if (!stx) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); const r = flatKb(stx.cat, 0); STATE.set(chat, { lvl: 'f', cat: stx.cat, off: 0, adult: stx.adult }); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(stx.cat).length} كتاب. اختار من تحت 👇`, reply_markup: r.kb }); }
-  if (q === '✍️ حسب المؤلف') { const sty = STATE.get(chat); if (!sty) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); STATE.set(chat, { lvl: 'a', cat: sty.cat, off: 0, adult: sty.adult }); const r = authorKb(sty.cat, 0); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(sty.cat).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
+  if (q === '📚 كل الكتب') { const stx = STATE.get(chat); if (!stx) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); const r = flatKb(stx.cat, 0); STATE.set(chat, { lvl: 'f', cat: stx.cat, off: 0, adult: stx.adult, label: stx.label }); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(stx.cat).length} كتاب. اختار من تحت 👇`, reply_markup: r.kb }); }
+  if (q === '✍️ حسب المؤلف') { const sty = STATE.get(chat); if (!sty) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); STATE.set(chat, { lvl: 'a', cat: sty.cat, off: 0, adult: sty.adult, label: sty.label }); const r = authorKb(sty.cat, 0); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(sty.cat).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
   const fk = fieldKey(q);
   if (fk) {
     STATE.set(chat, { lvl: 'a', cat: fk, off: 0 });
