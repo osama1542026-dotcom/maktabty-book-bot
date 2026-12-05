@@ -1,6 +1,11 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.';
 
+const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nدوس على زرار من تحت، أو اكتب اسم كتاب أو مؤلف وأنا أدوّر.';
+const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
+const REQ_MARK = '📩 اطلب كتاب';
+const SEEN = new Set();
+const sendWelcome = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: WELCOME, reply_markup: WELCOME_KB });
 const DIAC = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
 const norm = (s) => (s || '').replace(DIAC, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -206,9 +211,19 @@ async function tg(env, method, body) {
 
 const kb = (books, kind) => books.map((b) => [{ text: label(b), callback_data: `${kind}:${b.id}` }]);
 
-async function onText(env, chat, text) {
+async function onText(env, chat, text, msg) {
+  const first = !SEEN.has(chat); SEEN.add(chat);
+  const rt = (msg && msg.reply_to_message && msg.reply_to_message.text) || '';
+  if (rt.startsWith(REQ_MARK) && text.trim().length > 1 && !text.startsWith('/')) {
+    const admin = (env.ALLOWED_USER_IDS || '').split(',')[0].trim();
+    const f = (msg && msg.from) || {};
+    if (admin) await tg(env, 'sendMessage', { chat_id: admin, text: `📩 طلب كتاب من ${f.first_name || ''} ${f.username ? '@' + f.username : ''}:\n${text.trim().slice(0, 500)}` });
+    return tg(env, 'sendMessage', { chat_id: chat, text: 'تمام ✅ وصّلت طلبك لصاحب المكتبة. لو الكتاب اتوفر هيتضاف.', reply_markup: WELCOME_KB });
+  }
   let q = text.trim().replace(/^(كتاب|كتب)\s*[:：]\s*/, '');
-  if (q === '/start' || q === '/help') return tg(env, 'sendMessage', { chat_id: chat, text: 'أهلا 👋\n' + HELP, reply_markup: MENU });
+  if (q === '/start') { await sendWelcome(env, chat); return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); }
+  if (q === '/help') return tg(env, 'sendMessage', { chat_id: chat, text: HELP, reply_markup: WELCOME_KB });
+  if (first && !fieldKey(q)) { await sendWelcome(env, chat); }
   if (q === '/menu' || q === 'القائمة' || q === 'القائمه') return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
   if (norm(q).replace(/[^\p{L}\p{N} ]/gu, '').trim().length < 2) return tg(env, 'sendMessage', { chat_id: chat, text: HELP });
   if (q === 'المزيد ➡️' || q === 'المزيد') {
@@ -269,6 +284,13 @@ async function onButton(env, cq) {
   await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id });
   const i = cq.data.indexOf(':');
   const kind = cq.data.slice(0, i), rest = cq.data.slice(i + 1);
+  if (kind === 'n') {
+    if (rest === 'browse') return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
+    if (rest === 'search') return tg(env, 'sendMessage', { chat_id: chat, text: '🔎 اكتب اسم الكتاب أو المؤلف:', reply_markup: { force_reply: true, input_field_placeholder: 'مثال: نجيب محفوظ' } });
+    if (rest === 'request') return tg(env, 'sendMessage', { chat_id: chat, text: REQ_MARK + '\nاكتب اسم الكتاب (واسم المؤلف لو تعرفه) وأنا أوصّله لصاحب المكتبة:', reply_markup: { force_reply: true, input_field_placeholder: 'اسم الكتاب - المؤلف' } });
+    if (rest === 'help') return tg(env, 'sendMessage', { chat_id: chat, text: HELP, reply_markup: WELCOME_KB });
+    return;
+  }
   if (kind === 'm') {
     const j = rest.lastIndexOf(':');
     const word = rest.slice(0, j), off = Number(rest.slice(j + 1));
@@ -296,10 +318,9 @@ export default {
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
     const u = await req.json();
     const from = (u.message && u.message.from) || (u.callback_query && u.callback_query.from);
-    const allowed = (env.ALLOWED_USER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
-    if (allowed.length && !(from && allowed.includes(String(from.id)))) return new Response('ok');
+    if (!from) return new Response('ok');
     try {
-      if (u.message && u.message.text) { try { const r = await onText(env, u.message.chat.id, u.message.text); return new Response(JSON.stringify({ ok: true, diag: r })); } catch (e) { await tg(env, 'sendMessage', { chat_id: u.message.chat.id, text: 'حصلت مشكلة مؤقتة في البحث. جرب تاني بعد شوية.' }); return new Response(JSON.stringify({ err: String(e && e.message) })); } }
+      if (u.message && u.message.text) { try { const r = await onText(env, u.message.chat.id, u.message.text, u.message); return new Response(JSON.stringify({ ok: true, diag: r })); } catch (e) { await tg(env, 'sendMessage', { chat_id: u.message.chat.id, text: 'حصلت مشكلة مؤقتة في البحث. جرب تاني بعد شوية.' }); return new Response(JSON.stringify({ err: String(e && e.message) })); } }
       else if (u.callback_query) { const r = await onButton(env, u.callback_query); return new Response(JSON.stringify({ ok: true, diag: r })); }
     } catch (e) { console.log('err', e.message); return new Response(JSON.stringify({ err: String(e && e.message) })); }
     return new Response(JSON.stringify({ ok: true }));
