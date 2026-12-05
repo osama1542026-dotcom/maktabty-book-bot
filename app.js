@@ -1,7 +1,8 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.';
 
-const BUILD = 'welcome-v2 open-access 2026-12-05T17:12Z';
+const BUILD = 'welcome-v3 callbacks-hardened 2026-12-05T19:45Z';
+const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nدوس على زرار من تحت، أو اكتب اسم كتاب أو مؤلف وأنا أدوّر.';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
 const REQ_MARK = '📩 اطلب كتاب';
@@ -282,12 +283,17 @@ async function onText(env, chat, text, msg) {
 }
 
 async function onButton(env, cq) {
-  const chat = cq.message.chat.id;
-  await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id });
+  const chat = (cq.message && cq.message.chat && cq.message.chat.id) || cq.from.id;
+  try { await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id }); } catch (e) {}
+  try { return await onButton2(env, cq, chat); } catch (e) { await tg(env, 'sendMessage', { chat_id: chat, text: 'حصلت مشكلة (' + String(e && e.message).slice(0, 80) + '). جرب تاني.' }); return { err: String(e && e.message) }; }
+}
+
+async function onButton2(env, cq, chat) {
   const i = cq.data.indexOf(':');
   const kind = cq.data.slice(0, i), rest = cq.data.slice(i + 1);
+  if (kind === 'c') return onText(env, chat, rest, null);
   if (kind === 'n') {
-    if (rest === 'browse') return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
+    if (rest === 'browse') { await tg(env, 'sendMessage', { chat_id: chat, text: '📖 اختار مجال:', reply_markup: CAT_KB }); return tg(env, 'sendMessage', { chat_id: chat, text: 'أو اكتب اسم أي مجال أو كتاب.', reply_markup: MENU }); }
     if (rest === 'search') return tg(env, 'sendMessage', { chat_id: chat, text: '🔎 اكتب اسم الكتاب أو المؤلف:', reply_markup: { force_reply: true, input_field_placeholder: 'مثال: نجيب محفوظ' } });
     if (rest === 'request') return tg(env, 'sendMessage', { chat_id: chat, text: REQ_MARK + '\nاكتب اسم الكتاب (واسم المؤلف لو تعرفه) وأنا أوصّله لصاحب المكتبة:', reply_markup: { force_reply: true, input_field_placeholder: 'اسم الكتاب - المؤلف' } });
     if (rest === 'help') return tg(env, 'sendMessage', { chat_id: chat, text: HELP, reply_markup: WELCOME_KB });
