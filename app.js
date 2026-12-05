@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.';
 
-const BUILD = 'welcome-v6 religion-law 2026-12-05T20:30Z';
+const BUILD = 'welcome-v8 covers 2026-12-05T21:10Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -11,8 +11,9 @@ const REL = [['تفسير', 'tafsir', 728011], ['حديث', 'hadith', 132381], [
 const REL_MENU = { keyboard: [[{ text: '📖 تفسير' }, { text: '📖 حديث' }], [{ text: '📖 فقه' }, { text: '📖 سيرة' }], [{ text: '📖 عقيدة' }, { text: '📖 أذكار وأدعية' }], [{ text: '📖 علوم القرآن' }, { text: '📖 فتاوى' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const LAW = [["دستور جمهورية مصر العربية 2014 (المعدّل)", "https://www.elections.eg/images/pdfs/laws/Constitution_2014.pdf"], ["قانون العمل رقم 14 لسنة 2025", "https://eta.gov.eg/sites/default/files/2026-03/law.no_.14.of_.2025.pdf"], ["قانون العمل رقم 12 لسنة 2003 (ملغى بقانون 14 لسنة 2025)", "https://www.eta.gov.eg/sites/default/files/2024-10/law-12-2003.pdf"], ["القانون المدني رقم 131 لسنة 1948", "https://portal.eta.gov.eg/sites/default/files/2024-10/law-131-1948.pdf"], ["قانون العقوبات رقم 58 لسنة 1937", "https://faolex.fao.org/docs/pdf/egy243762.pdf"], ["قانون الإجراءات الجنائية رقم 150 لسنة 1950", "https://menarights.org/sites/default/files/2016-11/EGY_code%20of%20criminal%20procedure_1950_AR.pdf"], ["قانون السجل التجاري رقم 34 لسنة 1976", "https://portal.eta.gov.eg/sites/default/files/2024-10/law-34-1976.pdf"], ["قانون تنظيم مباشرة الحقوق السياسية رقم 45 لسنة 2014", "https://www.elections.eg/images/pdfs/laws/PoliRights-2014-45.pdf.pdf"], ["قانون مجلس النواب رقم 46 لسنة 2014", "https://www.elections.eg/images/pdfs/laws/prlaman-46-2014.pdf"], ["قانون مجلس الشيوخ رقم 141 لسنة 2020", "https://www.elections.eg/images/pdfs/laws/Senate-2020-141.pdf.pdf"], ["قانون الهيئة الوطنية للانتخابات رقم 198 لسنة 2017", "https://www.elections.eg/images/pdfs/laws/NEAlaw-2017-198.pdf.pdf"]];
 async function showLaw(env, chat) {
-  const rows = LAW.map(([t], i) => [{ text: t.slice(0, 60), callback_data: 'l:' + i }]);
-  return tg(env, 'sendMessage', { chat_id: chat, text: '⚖️ قوانين مصرية بنصوصها الرسمية (من مواقع حكومية ومنظمات رسمية). دوس على القانون ينزل PDF:', reply_markup: { inline_keyboard: rows } });
+  const rows = LAW.map(([t], i) => [{ text: t.slice(0, 50) + ' 〔l:' + i + '〕' }]);
+  rows.push([{ text: 'رجوع للمجالات ↩️' }]);
+  return tg(env, 'sendMessage', { chat_id: chat, text: '⚖️ قوانين مصرية بنصوصها الرسمية (من مواقع حكومية ومنظمات رسمية). اختار القانون من تحت 👇 وينزلك PDF.', reply_markup: { keyboard: rows, resize_keyboard: true, is_persistent: true } });
 }
 async function ihJson(path) { const r = await fetch(IH + '/' + path, { headers: { 'user-agent': 'Mozilla/5.0' } }); return r.json(); }
 const ihAuthor = (b) => { const a = (b.prepared_by || []).find((p) => p.kind === 'author') || (b.prepared_by || [])[0]; return a ? String(a.title || '').slice(0, 30) : ''; };
@@ -22,10 +23,41 @@ async function showRel(env, chat, key, page) {
   const d = await ihJson(`get-category-items/${r[2]}/books/ar/ar/${page}/10/json`);
   const items = (d.data || []).filter((b) => (b.attachments || []).some((a) => /pdf/i.test(a.extension_type)));
   if (!items.length) return tg(env, 'sendMessage', { chat_id: chat, text: 'مفيش كتب كمان في القسم ده.', reply_markup: REL_MENU });
-  const rows = items.map((b) => [{ text: (String(b.title || '').slice(0, 42) + (ihAuthor(b) ? ' - ' + ihAuthor(b) : '')).slice(0, 64), callback_data: 'i:' + b.id }]);
+  const rows = items.map((b) => [{ text: (String(b.title || '').slice(0, 40) + (ihAuthor(b) ? ' - ' + ihAuthor(b).slice(0, 20) : '')) + ' 〔i:' + b.id + '〕' }]);
   const L = d.links || {};
-  if (L.next) rows.push([{ text: 'المزيد ➡️', callback_data: `r:${key}:${page + 1}` }]);
-  return tg(env, 'sendMessage', { chat_id: chat, text: `📖 ${r[0]}: ${L.total_items || ''} كتاب (من إسلام هاوس). صفحة ${page} من ${L.pages_number || 1}. دوس على الكتاب ينزل PDF:`, reply_markup: { inline_keyboard: rows } });
+  if (L.next) rows.push([{ text: `المزيد ➡️ 〔r:${key}:${page + 1}〕` }]);
+  rows.push([{ text: 'رجوع للأقسام الدينية ↩️' }, { text: 'رجوع للمجالات ↩️' }]);
+  return tg(env, 'sendMessage', { chat_id: chat, text: `📖 ${r[0]}: ${L.total_items || ''} كتاب (من إسلام هاوس). صفحة ${page} من ${L.pages_number || 1}. اختار الكتاب من تحت 👇 وينزلك PDF.`, reply_markup: { keyboard: rows, resize_keyboard: true, is_persistent: true } });
+}
+const WORKER = 'https://black-union-061a.osama1542026.workers.dev';
+const wsrv = (u) => 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + '&output=jpg&w=540&q=85';
+const cardUrl = (t, a) => wsrv(WORKER + '/card.svg?t=' + encodeURIComponent(String(t || '').slice(0, 120)) + '&a=' + encodeURIComponent(String(a || '').slice(0, 60)));
+const xe = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function wrapLines(t, n) {
+  const out = []; let cur = '';
+  for (const w of String(t).split(/\s+/).filter(Boolean)) {
+    if ((cur + ' ' + w).trim().length > n && cur) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim();
+  }
+  if (cur) out.push(cur);
+  return out.slice(0, 7);
+}
+function cardSvg(t, a) {
+  const tl = wrapLines(t, 15);
+  const y0 = 250 - (tl.length - 1) * 30;
+  const title = tl.map((l, i) => `<text x="270" y="${y0 + i * 62}" font-size="46" font-weight="700" fill="#ffffff" text-anchor="middle" direction="rtl" font-family="Noto Naskh Arabic, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif">${xe(l)}</text>`).join('');
+  const au = a ? `<text x="270" y="${y0 + tl.length * 62 + 50}" font-size="32" fill="#f4d58d" text-anchor="middle" direction="rtl" font-family="Noto Naskh Arabic, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif">${xe(String(a).slice(0, 40))}</text>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="540" height="720" viewBox="0 0 540 720"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16324f"/><stop offset="1" stop-color="#0b1c2c"/></linearGradient></defs><rect width="540" height="720" fill="url(#g)"/><rect x="24" y="24" width="492" height="672" fill="none" stroke="#f4d58d" stroke-width="3"/>${title}${au}<text x="270" y="660" font-size="26" fill="#8fb3d9" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif">📚</text></svg>`;
+}
+async function sendCover(env, chat, cover, title, author) {
+  const cap = (String(title || '') + (author ? '\n' + author : '')).slice(0, 900);
+  const tries = [];
+  if (cover) tries.push(cover);
+  tries.push(cardUrl(title, author));
+  for (const p of tries) {
+    try { const r = await tg(env, 'sendPhoto', { chat_id: chat, photo: p, caption: cap }); if (r && r.ok) return true; } catch (e) {}
+  }
+  try { await tg(env, 'sendMessage', { chat_id: chat, text: '📕 ' + cap }); } catch (e) {}
+  return false;
 }
 const SEEN = new Set();
 const REQ = new Map();
@@ -151,12 +183,14 @@ async function sendDocNamed(env, chat, url, title, caption) {
 
 async function sendBook(env, chat, kind, id) {
   try {
-    const { title, author, blurb, url } = await resolve(kind, id);
+    const info = await resolve(kind, id);
+    const { title, author, blurb, url } = info;
     const capParts = [title];
     if (author) capParts.push(author);
     if (blurb) capParts.push(blurb);
     const caption = capParts.join('\n').slice(0, 1000);
     if (!url) throw new Error('no file');
+    await sendCover(env, chat, info.cover, title, author);
     let r;
     if (kind === 'i' && arguments.length >= 0) {
       r = { ok: true };
@@ -208,20 +242,20 @@ async function resolve(kind, id) {
         if (m) blurb = cut(m[1], 260);
       }
     } catch (e) {}
-    return { title: b.title, author: b.author || '', blurb, url: `https://downloads.hindawi.org/books/${id}.pdf`, page: `https://www.hindawi.org/books/${id}/` };
+    return { cover: wsrv(`https://downloads.hindawi.org/covers/svg/270x360/${id}.svg`), title: b.title, author: b.author || '', blurb, url: `https://downloads.hindawi.org/books/${id}.pdf`, page: `https://www.hindawi.org/books/${id}/` };
   }
   if (kind === 'i') {
     const b = await ihJson(`get-item/${id}/ar/json`);
     const files = (b.attachments || []).filter((a) => /pdf/i.test(a.extension_type)).slice(0, 5);
     if (!files.length) throw new Error('no pdf');
-    return { title: String(b.title || 'book'), author: ihAuthor(b), blurb: '', url: files[0].url, files, page: '' };
+    return { cover: b.image || '', title: String(b.title || 'book'), author: ihAuthor(b), blurb: '', url: files[0].url, files, page: '' };
   }
   if (kind === 'g') {
     const j = await (await fetch(`https://gutendex.com/books/${id}`)).json();
     const f = j.formats || {};
     const url = f['application/pdf'] || f['application/epub+zip'] || '';
     const au = ((j.authors && j.authors[0] && j.authors[0].name) || '').replace(/,.*/, '');
-    return { title: j.title || 'gutenberg-' + id, author: au, blurb: cut((j.subjects || []).slice(0, 2).join(' · '), 160), url, page: `https://www.gutenberg.org/ebooks/${id}` };
+    return { cover: f['image/jpeg'] || '', title: j.title || 'gutenberg-' + id, author: au, blurb: cut((j.subjects || []).slice(0, 2).join(' · '), 160), url, page: `https://www.gutenberg.org/ebooks/${id}` };
   }
   if (kind === 'a') {
     const md = await (await fetch(`https://archive.org/metadata/${id}`)).json();
@@ -234,7 +268,7 @@ async function resolve(kind, id) {
     if (Array.isArray(au)) au = au[0];
     let bl = (md.metadata || {}).description || '';
     if (Array.isArray(bl)) bl = bl[0];
-    return { title: String(t), author: String(au || ''), blurb: cut(bl, 260), url: `https://archive.org/download/${id}/${encodeURIComponent(files[0].name)}`, page: `https://archive.org/details/${id}` };
+    return { cover: `https://archive.org/services/img/${id}`, title: String(t), author: String(au || ''), blurb: cut(bl, 260), url: `https://archive.org/download/${id}/${encodeURIComponent(files[0].name)}`, page: `https://archive.org/details/${id}` };
   }
   throw new Error('bad kind');
 }
@@ -263,6 +297,13 @@ async function onText(env, chat, text, msg) {
     const f = (msg && msg.from) || {};
     if (admin) await tg(env, 'sendMessage', { chat_id: admin, text: `📩 طلب كتاب من ${f.first_name || ''} ${f.username ? '@' + f.username : ''}:\n${rq[1].trim().slice(0, 500)}` });
     return tg(env, 'sendMessage', { chat_id: chat, text: 'تمام ✅ وصّلت طلبك لصاحب المكتبة.', reply_markup: MENU });
+  }
+  const mk = text.trim().match(/〔([a-z]):([^〕]+)〕\s*$/);
+  if (mk) {
+    const mkind = mk[1], mrest = mk[2];
+    if (mkind === 'r') { const j = mrest.lastIndexOf(':'); return showRel(env, chat, mrest.slice(0, j), Number(mrest.slice(j + 1)) || 1); }
+    if (mkind === 'l') { const x = LAW[Number(mrest)]; if (!x) return; await sendCover(env, chat, null, x[0], 'نص رسمي'); const rr = await sendDocNamed(env, chat, x[1], x[0], x[0]); if (!rr.ok) await tg(env, 'sendMessage', { chat_id: chat, text: 'معلش، مقدرتش أبعت الملف. جرب تاني.' }); return rr; }
+    await sendBook(env, chat, mkind, mrest); return { ok: true };
   }
   let q = text.trim().replace(/^(كتاب|كتب)\s*[:：]\s*/, '');
   if (q === '/start') return sendWelcome(env, chat);
@@ -306,6 +347,7 @@ async function onText(env, chat, text, msg) {
       return tg(env, 'sendMessage', { chat_id: chat, text: `${r.total} كتاب لـ ${full}. اختار 👇`, reply_markup: r.kb });
     }
   }
+  if (q === 'رجوع للأقسام الدينية ↩️') return tg(env, 'sendMessage', { chat_id: chat, text: '🕌 اختار قسم من الكتب الدينية 👇', reply_markup: REL_MENU });
   if (norm(q) === norm('كتب دينية') || norm(q) === 'كتب دينيه') return tg(env, 'sendMessage', { chat_id: chat, text: '🕌 اختار قسم من الكتب الدينية 👇', reply_markup: REL_MENU });
   const rel = REL.find((x) => norm(q) === norm('📖 ' + x[0]));
   if (rel) { STATE.delete(chat); return showRel(env, chat, rel[1], 1); }
@@ -323,9 +365,11 @@ async function onText(env, chat, text, msg) {
   const st = await Promise.allSettled([searchArchive(q), searchGutenberg(q)]);
   if (st[0].status === 'fulfilled' && st[0].value) a = st[0].value;
   if (st[1].status === 'fulfilled' && st[1].value) g = st[1].value;
-  const rows = [...kb(h, 'h'), ...kb(a, 'a'), ...kb(g, 'g')];
+  const kk = (books, kind) => books.map((b) => [{ text: (label(b).slice(0, 55) + ' 〔' + kind + ':' + b.id + '〕') }]);
+  const rows = [...kk(h, 'h'), ...kk(a, 'a'), ...kk(g, 'g')];
   if (!rows.length) return tg(env, 'sendMessage', { chat_id: chat, text: `ملقتش نسخة مجانية من «${q}» في هنداوي ولا أرشيف الإنترنت ولا جوتنبرج.\nجرب اسم تاني، أو اسم المؤلف لوحده، أو اختار مجال من تحت 👇`, reply_markup: MENU });
-  return tg(env, 'sendMessage', { chat_id: chat, text: 'لقيت دول (هنداوي، أرشيف الإنترنت، جوتنبرج). اختار:', reply_markup: { inline_keyboard: rows.slice(0, 14) } }).then((r) => (tg(env, 'sendMessage', { chat_id: chat, text: 'أو اختار مجال من تحت 👇', reply_markup: MENU }), r));
+  const kr = rows.slice(0, 14); kr.push([{ text: 'رجوع للمجالات ↩️' }]);
+  return tg(env, 'sendMessage', { chat_id: chat, text: 'لقيت دول (هنداوي، أرشيف الإنترنت، جوتنبرج). اختار من تحت 👇', reply_markup: { keyboard: kr, resize_keyboard: true, is_persistent: true } });
 }
 
 async function onButton(env, cq) {
@@ -370,6 +414,7 @@ export default {
       const r = await tg(env, 'setWebhook', { url: url.origin + '/hook', secret_token: env.WEBHOOK_SECRET, drop_pending_updates: true, allowed_updates: ['message', 'callback_query'] });
       return new Response(JSON.stringify(r));
     }
+    if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
