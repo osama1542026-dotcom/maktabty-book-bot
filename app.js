@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v23 tree 2026-12-06T13:35Z';
+const BUILD = 'welcome-v24 tree-fix 2026-12-06T13:40Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
@@ -482,6 +482,8 @@ async function onText(env, chat, text, msg) {
   if (sk) { STATE.set(chat, { lvl: 's', cat: SECT[sk][0], off: 0 }); return sectHub(env, chat, sk); }
   if (bkey(q) === bkey('كل الكتب')) { const stx = STATE.get(chat); if (!stx) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); const r = flatKb(stx.cat, 0); STATE.set(chat, { lvl: 'f', cat: stx.cat, off: 0, adult: stx.adult, label: stx.label }); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(stx.cat).length} كتاب. اختار من تحت 👇`, reply_markup: r.kb }); }
   if (bkey(q) === bkey('حسب المؤلف')) { const sty = STATE.get(chat); if (!sty) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); STATE.set(chat, { lvl: 'a', cat: sty.cat, off: 0, adult: sty.adult, label: sty.label }); const r = authorKb(sty.cat, 0); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(sty.cat).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
+  if (bkey(q) === bkey('تاريخ') || bkey(q) === bkey('كتب تاريخ') || bkey(q) === bkey('مجال تاريخ')) return showCat(env, chat, 'history', '📜 تاريخ');
+  if (['قصص أطفال', 'قصص الاطفال', 'أطفال', 'قصص اطفال'].some((x) => bkey(q) === bkey(x))) return showCat(env, chat, 'children.stories', '🎈 قصص أطفال');
   const fk = fieldKey(q);
   if (fk) {
     STATE.set(chat, { lvl: 'a', cat: fk, off: 0 });
