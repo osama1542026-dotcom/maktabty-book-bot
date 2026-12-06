@@ -1,11 +1,15 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v33 label 2026-12-06T16:25Z';
+const BUILD = 'welcome-v34 label 2026-12-06T16:40Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
-const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
-const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
-const BOT_SHORT = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا. أكتر من ٧١٠٠ كتاب مجانًا.';
+const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من __K__ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
+const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من __K__ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
+const BOT_SHORT = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا. أكتر من __K__ كتاب مجانًا.';
+const ARD = '٠١٢٣٤٥٦٧٨٩';
+const arNum = (n) => String(n).replace(/\d/g, (d) => ARD[+d]);
+const bookK = () => arNum(Math.max(1, Math.floor(BOOKS.length / 1000)));
+const fillK = (s) => String(s).split('__K__').join(bookK());
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
 const REQ_MARK = '📩 اطلب كتاب';
 const IH = 'https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main';
@@ -63,7 +67,7 @@ async function sendCover(env, chat, cover, title, author) {
 }
 const SEEN = new Set();
 const REQ = new Map();
-const sendWelcome = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: WELCOME, reply_markup: MENU });
+const sendWelcome = async (env, chat) => { try { await ensureCatalog(); } catch (e) {} return tg(env, 'sendMessage', { chat_id: chat, text: fillK(WELCOME), reply_markup: MENU }); };
 const DIAC = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
 const norm = (s) => (s || '').replace(DIAC, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
 function bkey(s) { return norm(String(s == null ? '' : s)).replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim(); }
@@ -563,12 +567,14 @@ export default {
       return new Response(JSON.stringify(r));
     }
     if (url.pathname === '/setdesc') {
-      const d1 = await tg(env, 'setMyDescription', { description: BOT_DESC });
-      const s1 = await tg(env, 'setMyShortDescription', { short_description: BOT_SHORT });
+      await ensureCatalog();
+      const d1 = await tg(env, 'setMyDescription', { description: fillK(BOT_DESC) });
+      const s1 = await tg(env, 'setMyShortDescription', { short_description: fillK(BOT_SHORT) });
       const g1 = await tg(env, 'getMyDescription', {});
       const g2 = await tg(env, 'getMyShortDescription', {});
       return new Response(JSON.stringify({ set: [d1, s1], now: g1, short: g2 }), { headers: { 'content-type': 'application/json' } });
     }
+    if (url.pathname === '/me') { const r = await tg(env, 'getMe', {}); return new Response(JSON.stringify(r), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/counts') {
       await ensureCatalog();
       const cats = {};
@@ -607,6 +613,7 @@ export default {
       const bn = BOOKS.find((b) => b.kind === 'n'); const bw = BOOKS.find((b) => b.kind === 'w');
       if (bn) await run('book:noor', (e2) => sendBook(e2, 999, 'n', bn.id));
       if (bw) await run('book:wiki', (e2) => sendBook(e2, 999, 'w', bw.id));
+      await run('cmd:start', (e2) => T(e2, '/start'));
       await run('sect:stories', (e2) => showStories(e2, 999));
       await run('sect:dict', (e2) => showDict(e2, 999));
       const bdict = BOOKS.find((b) => b.cats.includes('dict'));
