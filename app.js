@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v20 noor 2026-12-06T12:22Z';
+const BUILD = 'welcome-v21 stories 2026-12-06T13:12Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت وإسلام هاوس وويكي مصدر.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -77,7 +77,7 @@ const CATS = {
   'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'], 'علم النفس': ['psychology'], 'الفلسفه': ['philosophy'], 'كتب فلسفه': ['philosophy'],
 };
 
-const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }, { text: '🗳️ السياسة' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }, { text: '🗳️ السياسة' }], [{ text: '🕵️ قصص دفتر المفتش' }]], resize_keyboard: true, is_persistent: true };
 const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
 const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
@@ -97,7 +97,7 @@ function mergeExtra(data) {
   for (const row of (data.books || [])) {
     const id = String(row[0] || '');
     if (!id || BOOKS.some((b) => b.id === id)) continue;
-    BOOKS.push({ id, kind: String(row[4] || 'h'), src: String(row[5] || ''), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) });
+    BOOKS.push({ id, kind: String(row[4] || 'h'), src: String(row[5] || ''), cover: String(row[6] || ''), label: String(row[7] || ''), desc: String(row[8] || ''), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) });
     EXTRA_COUNT++;
   }
   for (const [id, c] of Object.entries(data.retag || {})) {
@@ -183,6 +183,11 @@ function showCat(env, chat, cat, label) {
   return tg(env, 'sendMessage', { chat_id: chat, text: `${label}: ${catPool(cat).length} كتاب — عربي ومترجم من هنداوي.\nاختار من تحت 👇`, reply_markup: { keyboard: [[{ text: '📚 كل الكتب' }, { text: '✍️ حسب المؤلف' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true } });
 }
 const sectHub = (env, chat, key) => showCat(env, chat, SECT[key][0], SECT[key][1]);
+function showStories(env, chat) {
+  const n = catPool('stories').length;
+  STATE.set(chat, { lvl: 's', cat: 'stories', label: '🕵️ قصص دفتر المفتش', off: 0 });
+  return tg(env, 'sendMessage', { chat_id: chat, text: `🕵️ قصص دفتر المفتش: ${n} قصة من مدونة «دفتر المفتش».\nكل قصة كارت لوحده فيه الغلاف والوصف ولينك القراءة على المدونة.\nاختار قصة من تحت 👇`, reply_markup: { keyboard: [[{ text: '📚 كل القصص' }, { text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true } });
+}
 const HUB_PAGE = 8;
 function showHub(env, chat, off) {
   const items = CATALOG.slice(off, off + HUB_PAGE);
@@ -210,7 +215,7 @@ async function showGut(env, chat, page) {
 function flatKb(cat, off) {
   const pool = catPool(cat);
   const items = pool.slice(off, off + PAGE);
-  const rows = items.map((b) => [{ text: btnText(b).slice(0, 44) + ' 〔' + (b.kind || 'h') + ':' + b.id + '〕' }]);
+  const rows = items.map((b) => [{ text: ((b.kind === 'd' ? String(b.title || '') : btnText(b)).slice(0, 44)) + ' 〔' + (b.kind || 'h') + ':' + b.id + '〕' }]);
   const nav = [];
   if (off + PAGE < pool.length) nav.push({ text: 'المزيد ➡️' });
   nav.push({ text: 'رجوع للمجالات ↩️' });
@@ -270,6 +275,12 @@ async function sendBook(env, chat, kind, id) {
       await sendCover(env, chat, null, b.title, b.author || '');
       const nl = [b.title, b.author ? '✍️ ' + b.author : '', '📚 المصدر: مكتبة نور', '🔗 ' + page, '📜 التحميل من صفحة المصدر نفسها — راجع الرخصة على الصفحة قبل أي إعادة نشر.'].filter(Boolean).join('\n');
       return tg(env, 'sendMessage', { chat_id: chat, text: nl.slice(0, 3800), reply_markup: MENU });
+    }
+    if (kind === 'd') {
+      const b = BOOKS.find((x) => x.id === id) || { title: id, src: '', desc: '', label: '', cover: '' };
+      const dx = [b.label ? '🗂️ ' + b.label : '', b.desc || '', '🔗 ' + b.src, '📚 المصدر: مدونة «دفتر المفتش»'].filter(Boolean).join('\n');
+      await sendCover(env, chat, b.cover || null, b.title, dx);
+      return { ok: true };
     }
     if (kind === 'w') {
       const b = BOOKS.find((x) => x.id === id) || { title: id, author: '' };
@@ -462,6 +473,8 @@ async function onText(env, chat, text, msg) {
   const ad = ADULT.find((x) => bkey(q) === bkey(x[2] + ' ' + x[1]) || bkey(q) === bkey(x[1]));
   if (ad) { STATE.set(chat, { lvl: 'a', cat: ad[0], off: 0, adult: true }); const r = authorKb(ad[0], 0); return tg(env, 'sendMessage', { chat_id: chat, text: `📕 ${ad[1]}: ${catPool(ad[0]).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
   if (['كل المجالات', 'المجالات', 'كل الاقسام', 'الأقسام'].some((x) => bkey(q) === bkey(x))) return showHub(env, chat, 0);
+  if (['قصص دفتر المفتش', 'دفتر المفتش', 'قصص المفتش', 'قصص دفتر المفتش 🕵️'].some((x) => bkey(q) === bkey(x))) return showStories(env, chat);
+  if (bkey(q) === bkey('كل القصص')) { const r = flatKb('stories', 0); STATE.set(chat, { lvl: 'f', cat: 'stories', off: 0 }); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool('stories').length} قصة. اختار من تحت 👇`, reply_markup: r.kb }); }
   if (['جوتنبرج', 'جوتنبيرج', 'كتب جوتنبرج', 'مشروع جوتنبرج', 'كتب مشروع جوتنبرج'].some((x) => bkey(q) === bkey(x))) return showGut(env, chat, 1);
   const sk = Object.keys(SECT).find((k) => [k, k.replace(/^ال/, ''), 'كتب ' + k, 'قسم ' + k].some((x) => bkey(q) === bkey(x))) || SECT_ALIAS[bkey(q)];
   if (sk) { STATE.set(chat, { lvl: 's', cat: SECT[sk][0], off: 0 }); return sectHub(env, chat, sk); }
@@ -475,7 +488,7 @@ async function onText(env, chat, text, msg) {
   }
   const kbSet = new Set();
   for (const kbd of [MENU, ADULT_MENU, REL_MENU]) for (const row of (kbd.keyboard || [])) for (const b of row) kbSet.add(bkey(b.text));
-  ['المزيد', 'رجوع للمجالات', 'رجوع للمؤلفين', 'رجوع للأقسام الدينية', 'كل الكتب', 'حسب المؤلف', 'رجوع'].forEach((x) => kbSet.add(bkey(x)));
+  ['المزيد', 'رجوع للمجالات', 'رجوع للمؤلفين', 'رجوع للأقسام الدينية', 'كل الكتب', 'حسب المؤلف', 'كل القصص', 'رجوع'].forEach((x) => kbSet.add(bkey(x)));
   if (kbSet.has(bkey(q))) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار من القايمة اللي تحت 👇', reply_markup: MENU });
   const exact = BOOKS.find((b) => norm(b.title) === norm(q)) || BOOKS.find((b) => norm(btnText(b)) === norm(q));
   if (exact) { await sendBook(env, chat, exact.kind || 'h', exact.id); return { ok: true }; }
@@ -535,7 +548,7 @@ export default {
     }
     if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
-    if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length, politics: catPool('politics').length }), { headers: { 'content-type': 'application/json' } }); }
+    if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length, politics: catPool('politics').length, stories: catPool('stories').length }), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/selftest') {
       await ensureCatalog();
       const res = [];
@@ -556,6 +569,9 @@ export default {
       const bn = BOOKS.find((b) => b.kind === 'n'); const bw = BOOKS.find((b) => b.kind === 'w');
       if (bn) await run('book:noor', (e2) => sendBook(e2, 999, 'n', bn.id));
       if (bw) await run('book:wiki', (e2) => sendBook(e2, 999, 'w', bw.id));
+      await run('sect:stories', (e2) => showStories(e2, 999));
+      const bd = BOOKS.find((b) => b.kind === 'd');
+      if (bd) await run('book:story', (e2) => sendBook(e2, 999, 'd', bd.id));
       for (const st of steps.slice(from, to)) await run(st[0], st[1]);
       if (to < 999) return new Response(JSON.stringify({ total: steps.length, ran: res.length, res }), { headers: { 'content-type': 'application/json' } });
       await run('hub:category', (e2) => { STATE.set(999, { lvl: 'h', off: 0 }); return T(e2, '📚 ' + CATALOG[0][0] + ' (' + catPool(CATALOG[0][1]).length + ') 〔c:0〕'); });
