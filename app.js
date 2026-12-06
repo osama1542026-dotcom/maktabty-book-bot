@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v14.2 wikisource 2026-12-06T04:25Z';
+const BUILD = 'welcome-v17 buttons-politics 2026-12-06T11:55Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -64,6 +64,7 @@ const REQ = new Map();
 const sendWelcome = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: WELCOME, reply_markup: MENU });
 const DIAC = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
 const norm = (s) => (s || '').replace(DIAC, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
+function bkey(s) { return norm(String(s == null ? '' : s)).replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim(); }
 
 const CATS = {
   'ادب': ['literature', 'literary.criticism'], 'روايات': ['novels'], 'روايات مترجمه': ['translated'], 'قصص اطفال': ['children.stories'], 'قصص الاطفال': ['children.stories'], 'رواية': ['novels'],
@@ -76,7 +77,7 @@ const CATS = {
   'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'], 'علم النفس': ['psychology'], 'الفلسفه': ['philosophy'], 'كتب فلسفه': ['philosophy'],
 };
 
-const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }], [{ text: '🌍 جوتنبرج' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }, { text: '🗳️ السياسة' }], [{ text: '🌍 جوتنبرج' }]], resize_keyboard: true, is_persistent: true };
 const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
 const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
@@ -173,9 +174,9 @@ function mkKb(items, total, off, backAuthors) {
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
 }
 
-const SECT = { 'علم النفس': ['psychology', '🧠 علم النفس'], 'الفلسفة': ['philosophy', '🏛️ الفلسفة'] };
+const SECT = { 'علم النفس': ['psychology', '🧠 علم النفس'], 'الفلسفة': ['philosophy', '🏛️ الفلسفة'], 'السياسة': ['politics', '🗳️ السياسة'] };
 const sectKeyByCat = (cat) => Object.keys(SECT).find((k) => SECT[k][0] === cat) || null;
-const SECT_ALIAS = { 'نفس': 'علم النفس', 'سيكولوجيه': 'علم النفس', 'فلسفه': 'الفلسفة' };
+const SECT_ALIAS = { 'نفس': 'علم النفس', 'سيكولوجيه': 'علم النفس', 'فلسفه': 'الفلسفة', 'سياسه': 'السياسة' };
 const CATALOG = [['روايات', 'novels'], ['أدب وقصص', 'literature'], ['قصص أطفال', 'children.stories'], ['شعر', 'poetry'], ['مسرحيات', 'plays'], ['بوليسي', 'detective.fiction'], ['خيال علمي', 'science.fiction'], ['نقد أدبي', 'literary.criticism'], ['رحلات', 'travel.literature'], ['تاريخ', 'history'], ['تراجم وسير', 'biographies'], ['فلسفة', 'philosophy'], ['علم نفس', 'psychology'], ['علوم اجتماعية', 'social.sciences'], ['اقتصاد', 'economics'], ['سياسة', 'politics'], ['إدارة أعمال', 'business'], ['علوم', 'science'], ['تكنولوجيا', 'technology'], ['جغرافيا', 'geography'], ['فنون', 'arts'], ['ألسنيات', 'linguistics'], ['صحة', 'health'], ['بيئة', 'environmental.sciences'], ['أديان', 'religions']];
 function showCat(env, chat, cat, label) {
   STATE.set(chat, { lvl: 's', cat, label, off: 0 });
@@ -382,6 +383,7 @@ async function resolve(kind, id) {
 }
 
 async function tg(env, method, body) {
+  if (env && env.__testlog) { env.__testlog.push({ m: method, t: String((body && (body.text || body.caption)) || '').slice(0, 90), kb: !!(body && body.reply_markup), n: (body && body.reply_markup && body.reply_markup.keyboard ? body.reply_markup.keyboard.length : 0) }); return { ok: true, result: { message_id: 1 } }; }
   const r = await fetch(API(env.BOT_TOKEN, method), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   return r.json();
 }
@@ -421,7 +423,7 @@ async function onText(env, chat, text, msg) {
   if (first && !fieldKey(q)) { await sendWelcome(env, chat); }
   if (q === '/menu' || q === 'القائمة' || q === 'القائمه') return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
   if (norm(q).replace(/[^\p{L}\p{N} ]/gu, '').trim().length < 2) return tg(env, 'sendMessage', { chat_id: chat, text: HELP });
-  if (q === 'المزيد ➡️' || q === 'المزيد') {
+  if (bkey(q) === bkey('المزيد')) {
     const st0 = STATE.get(chat);
     if (!st0) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
     if (st0.lvl === 'h') return showHub(env, chat, (st0.off || 0) + HUB_PAGE);
@@ -444,13 +446,13 @@ async function onText(env, chat, text, msg) {
     STATE.set(chat, { ...st0, off });
     return tg(env, 'sendMessage', { chat_id: chat, text: 'كمان كتب:', reply_markup: r.kb });
   }
-  if (q === 'رجوع للمؤلفين ↩️') {
+  if (bkey(q) === bkey('رجوع للمؤلفين')) {
     const st0 = STATE.get(chat);
     if (!st0) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU });
     STATE.set(chat, { lvl: 'a', cat: st0.cat, off: 0, adult: !!st0.adult });
     return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مؤلف 👇', reply_markup: authorKb(st0.cat, 0).kb });
   }
-  if (q === 'رجوع للمجالات ↩️' || q === 'رجوع') { const stb = STATE.get(chat); STATE.delete(chat); if (stb && stb.adult) return showAdult(env, chat); if (stb && stb.lvl === 's') return showHub(env, chat, 0);
+  if (bkey(q) === bkey('رجوع للمجالات') || bkey(q) === 'رجوع') { const stb = STATE.get(chat); STATE.delete(chat); if (stb && stb.adult) return showAdult(env, chat); if (stb && stb.lvl === 's') return showHub(env, chat, 0);
     if (stb && stb.cat && ['f', 'a'].includes(stb.lvl)) return showCat(env, chat, stb.cat, stb.label || (CATALOG.find((x) => x[1] === stb.cat) || [stb.cat])[0]); return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال 👇', reply_markup: MENU }); }
   if (q.startsWith('✍️ ')) {
     const nm = q.slice(3).replace(/\s*\(\d+\)\s*$/, '').trim();
@@ -465,26 +467,30 @@ async function onText(env, chat, text, msg) {
       return tg(env, 'sendMessage', { chat_id: chat, text: `${r.total} كتاب لـ ${full}. اختار 👇`, reply_markup: r.kb });
     }
   }
-  if (q === 'رجوع للأقسام الدينية ↩️') return tg(env, 'sendMessage', { chat_id: chat, text: '🕌 اختار قسم من الكتب الدينية 👇', reply_markup: REL_MENU });
-  if (norm(q) === norm('كتب دينية') || norm(q) === 'كتب دينيه') return tg(env, 'sendMessage', { chat_id: chat, text: '🕌 اختار قسم من الكتب الدينية 👇', reply_markup: REL_MENU });
-  const rel = REL.find((x) => norm(q) === norm('📖 ' + x[0]));
+  if (bkey(q) === bkey('رجوع للأقسام الدينية')) return tg(env, 'sendMessage', { chat_id: chat, text: '🕌 اختار قسم من الكتب الدينية 👇', reply_markup: REL_MENU });
+  if (bkey(q) === bkey('كتب دينية') || bkey(q) === bkey('كتب دينيه')) return tg(env, 'sendMessage', { chat_id: chat, text: '🕌 اختار قسم من الكتب الدينية 👇', reply_markup: REL_MENU });
+  const rel = REL.find((x) => bkey(q) === bkey(x[0]));
   if (rel) { STATE.delete(chat); return showRel(env, chat, rel[1], 1); }
-  if (norm(q) === 'قانون' || norm(q) === 'قوانين' || norm(q) === 'كتب قانون' || norm(q) === 'كتب قانونيه') return showLaw(env, chat);
-  if (['قصص وروايات للكبار', 'قصص وروايات', 'قصص للكبار', 'قصص الكبار', 'قصص'].includes(norm(q))) { STATE.delete(chat); return showAdult(env, chat); }
-  const ad = ADULT.find((x) => norm(q) === norm(x[2] + ' ' + x[1]) || norm(q) === norm(x[1]));
+  if (bkey(q) === 'قانون' || bkey(q) === 'قوانين' || bkey(q) === bkey('كتب قانون') || bkey(q) === bkey('كتب قانونيه')) return showLaw(env, chat);
+  if (['قصص وروايات للكبار', 'قصص وروايات', 'قصص للكبار', 'قصص الكبار', 'قصص'].some((x) => bkey(q) === bkey(x))) { STATE.delete(chat); return showAdult(env, chat); }
+  const ad = ADULT.find((x) => bkey(q) === bkey(x[2] + ' ' + x[1]) || bkey(q) === bkey(x[1]));
   if (ad) { STATE.set(chat, { lvl: 'a', cat: ad[0], off: 0, adult: true }); const r = authorKb(ad[0], 0); return tg(env, 'sendMessage', { chat_id: chat, text: `📕 ${ad[1]}: ${catPool(ad[0]).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
-  if (['كل المجالات', 'المجالات', 'كل الاقسام', 'الأقسام'].some((x) => norm(q) === norm(x))) return showHub(env, chat, 0);
-  if (['جوتنبرج', 'جوتنبيرج', 'كتب جوتنبرج', 'مشروع جوتنبرج', 'كتب مشروع جوتنبرج'].some((x) => norm(q) === norm(x))) return showGut(env, chat, 1);
-  const sk = Object.keys(SECT).find((k) => [k, k.replace(/^ال/, ''), 'كتب ' + k, 'قسم ' + k].some((x) => norm(q) === norm(x))) || SECT_ALIAS[norm(q)];
+  if (['كل المجالات', 'المجالات', 'كل الاقسام', 'الأقسام'].some((x) => bkey(q) === bkey(x))) return showHub(env, chat, 0);
+  if (['جوتنبرج', 'جوتنبيرج', 'كتب جوتنبرج', 'مشروع جوتنبرج', 'كتب مشروع جوتنبرج'].some((x) => bkey(q) === bkey(x))) return showGut(env, chat, 1);
+  const sk = Object.keys(SECT).find((k) => [k, k.replace(/^ال/, ''), 'كتب ' + k, 'قسم ' + k].some((x) => bkey(q) === bkey(x))) || SECT_ALIAS[bkey(q)];
   if (sk) { STATE.set(chat, { lvl: 's', cat: SECT[sk][0], off: 0 }); return sectHub(env, chat, sk); }
-  if (q === '📚 كل الكتب') { const stx = STATE.get(chat); if (!stx) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); const r = flatKb(stx.cat, 0); STATE.set(chat, { lvl: 'f', cat: stx.cat, off: 0, adult: stx.adult, label: stx.label }); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(stx.cat).length} كتاب. اختار من تحت 👇`, reply_markup: r.kb }); }
-  if (q === '✍️ حسب المؤلف') { const sty = STATE.get(chat); if (!sty) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); STATE.set(chat, { lvl: 'a', cat: sty.cat, off: 0, adult: sty.adult, label: sty.label }); const r = authorKb(sty.cat, 0); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(sty.cat).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
+  if (bkey(q) === bkey('كل الكتب')) { const stx = STATE.get(chat); if (!stx) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); const r = flatKb(stx.cat, 0); STATE.set(chat, { lvl: 'f', cat: stx.cat, off: 0, adult: stx.adult, label: stx.label }); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(stx.cat).length} كتاب. اختار من تحت 👇`, reply_markup: r.kb }); }
+  if (bkey(q) === bkey('حسب المؤلف')) { const sty = STATE.get(chat); if (!sty) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); STATE.set(chat, { lvl: 'a', cat: sty.cat, off: 0, adult: sty.adult, label: sty.label }); const r = authorKb(sty.cat, 0); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(sty.cat).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
   const fk = fieldKey(q);
   if (fk) {
     STATE.set(chat, { lvl: 'a', cat: fk, off: 0 });
     const r = authorKb(fk, 0);
     return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(fk).length} كتاب عند ${r.total} مؤلف في «${q}». اختار مؤلف 👇`, reply_markup: r.kb });
   }
+  const kbSet = new Set();
+  for (const kbd of [MENU, ADULT_MENU, REL_MENU]) for (const row of (kbd.keyboard || [])) for (const b of row) kbSet.add(bkey(b.text));
+  ['المزيد', 'رجوع للمجالات', 'رجوع للمؤلفين', 'رجوع للأقسام الدينية', 'كل الكتب', 'حسب المؤلف', 'رجوع'].forEach((x) => kbSet.add(bkey(x)));
+  if (kbSet.has(bkey(q))) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار من القايمة اللي تحت 👇', reply_markup: MENU });
   const exact = BOOKS.find((b) => norm(b.title) === norm(q)) || BOOKS.find((b) => norm(btnText(b)) === norm(q));
   if (exact) { await sendBook(env, chat, exact.kind || 'h', exact.id); return { ok: true }; }
   let h = [], a = [], g = [];
@@ -543,7 +549,36 @@ export default {
     }
     if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
-    if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length }), { headers: { 'content-type': 'application/json' } }); }
+    if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length, politics: catPool('politics').length }), { headers: { 'content-type': 'application/json' } }); }
+    if (url.pathname === '/selftest') {
+      await ensureCatalog();
+      const res = [];
+      const run = async (label, fn) => {
+        const env2 = { ...env, __testlog: [] };
+        let err = '';
+        try { await fn(env2); } catch (e) { err = String(e && e.message).slice(0, 80); }
+        const c = env2.__testlog[0] || {};
+        res.push({ step: label, api: c.m || (err ? 'ERR' : ''), text: c.t || err, kb: !!c.kb, rows: c.n || 0, msgs: env2.__testlog.length });
+      };
+      SEEN.add(999);
+      const T = (env2, t) => onText(env2, 999, t, null);
+      const from = Number(url.searchParams.get('from') || 0), to = Number(url.searchParams.get('to') || 999);
+      const steps = [];
+      for (const row of (MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
+      for (const row of (ADULT_MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
+      for (const row of (REL_MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
+      for (const st of steps.slice(from, to)) await run(st[0], st[1]);
+      if (to < 999) return new Response(JSON.stringify({ total: steps.length, ran: res.length, res }), { headers: { 'content-type': 'application/json' } });
+      await run('hub:category', (e2) => { STATE.set(999, { lvl: 'h', off: 0 }); return T(e2, '📚 ' + CATALOG[0][0] + ' (' + catPool(CATALOG[0][1]).length + ') 〔c:0〕'); });
+      await run('cat:كل الكتب', (e2) => { STATE.set(999, { lvl: 's', cat: 'politics', label: '🗳️ السياسة', off: 0 }); return T(e2, '📚 كل الكتب'); });
+      await run('cat:حسب المؤلف', (e2) => { STATE.set(999, { lvl: 's', cat: 'politics', label: '🗳️ السياسة', off: 0 }); return T(e2, '✍️ حسب المؤلف'); });
+      await run('nav:المزيد(f)', (e2) => { STATE.set(999, { lvl: 'f', cat: 'politics', off: 0 }); return T(e2, 'المزيد ➡️'); });
+      await run('nav:رجوع للمؤلفين', (e2) => { STATE.set(999, { lvl: 'b', cat: 'politics', author: 'x', off: 0 }); return T(e2, 'رجوع للمؤلفين ↩️'); });
+      await run('nav:رجوع للمجالات', (e2) => { STATE.set(999, { lvl: 's', cat: 'politics', label: '🗳️ السياسة', off: 0 }); return T(e2, 'رجوع للمجالات ↩️'); });
+      await run('nav:رجوع للأقسام الدينية', (e2) => T(e2, 'رجوع للأقسام الدينية ↩️'));
+      await run('search:noresult', (e2) => T(e2, 'zzzqqqxxxx'));
+      return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json' } });
+    }
     if (url.pathname === '/health/sources') { const out = {}; try { const r = await fetch('https://gutendex.com/books?languages=ar&page=1', { signal: AbortSignal.timeout(8000) }); out.gutendex = { status: r.status, count: r.ok ? (await r.json()).count : null }; } catch (e) { out.gutendex = { error: String(e && e.message) }; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
