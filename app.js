@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v19 sources 2026-12-06T12:10Z';
+const BUILD = 'welcome-v20 noor 2026-12-06T12:22Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت وإسلام هاوس وويكي مصدر.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -544,7 +544,7 @@ export default {
         let err = '';
         try { await fn(env2); } catch (e) { err = String(e && e.message).slice(0, 80); }
         const c = env2.__testlog[0] || {};
-        res.push({ step: label, api: c.m || (err ? 'ERR' : ''), text: c.t || err, kb: !!c.kb, rows: c.n || 0, msgs: env2.__testlog.length });
+        res.push({ step: label, api: c.m || (err ? 'ERR' : ''), text: c.t || err, kb: !!c.kb, rows: c.n || 0, msgs: env2.__testlog.length, logs: env2.__testlog.map((x) => x.t) });
       };
       SEEN.add(999);
       const T = (env2, t) => onText(env2, 999, t, null);
@@ -553,6 +553,9 @@ export default {
       for (const row of (MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
       for (const row of (ADULT_MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
       for (const row of (REL_MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
+      const bn = BOOKS.find((b) => b.kind === 'n'); const bw = BOOKS.find((b) => b.kind === 'w');
+      if (bn) await run('book:noor', (e2) => sendBook(e2, 999, 'n', bn.id));
+      if (bw) await run('book:wiki', (e2) => sendBook(e2, 999, 'w', bw.id));
       for (const st of steps.slice(from, to)) await run(st[0], st[1]);
       if (to < 999) return new Response(JSON.stringify({ total: steps.length, ran: res.length, res }), { headers: { 'content-type': 'application/json' } });
       await run('hub:category', (e2) => { STATE.set(999, { lvl: 'h', off: 0 }); return T(e2, '📚 ' + CATALOG[0][0] + ' (' + catPool(CATALOG[0][1]).length + ') 〔c:0〕'); });
