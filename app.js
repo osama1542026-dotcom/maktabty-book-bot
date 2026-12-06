@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v12 gutenberg-link 2026-12-06T02:40Z';
+const BUILD = 'welcome-v12.1 gutenberg-link 2026-12-06T02:45Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -201,7 +201,7 @@ function showHub(env, chat, off) {
 const GUT_API = 'https://gutendex.com/books';
 const GUT_PAGE = 10;
 async function gutPage(page) {
-  const r = await fetch(`${GUT_API}?languages=ar&page=${page}`, { headers: { 'user-agent': 'MaktabtyBot/1.0' } });
+  const r = await fetch(`${GUT_API}?languages=ar&page=${page}`, { headers: { 'user-agent': 'MaktabtyBot/1.0' }, signal: AbortSignal.timeout(7000) });
   if (!r.ok) throw new Error('gut ' + r.status);
   const j = await r.json();
   const items = (j.results || []).filter((b) => b.copyright === false);
@@ -329,7 +329,7 @@ async function searchArchive(q, limit = 5) {
 
 async function searchGutenberg(q, limit = 4) {
   try {
-    const j = await (await fetch('https://gutendex.com/books/?search=' + encodeURIComponent(q))).json();
+    const j = await (await fetch('https://gutendex.com/books/?search=' + encodeURIComponent(q), { signal: AbortSignal.timeout(6000) })).json();
     return j.results.slice(0, limit).map((b) => ({ id: String(b.id), title: (b.title || '').slice(0, 80), author: ((b.authors && b.authors[0] && b.authors[0].name) || '').slice(0, 40) }));
   } catch (e) { return []; }
 }
@@ -356,7 +356,7 @@ async function resolve(kind, id) {
     return { cover: b.image || '', title: String(b.title || 'book'), author: ihAuthor(b), blurb: '', url: files[0].url, files, page: '' };
   }
   if (kind === 'g') {
-    const j = await (await fetch(`https://gutendex.com/books/${id}`)).json();
+    const j = await (await fetch(`https://gutendex.com/books/${id}`, { signal: AbortSignal.timeout(7000) })).json();
     const f = j.formats || {};
     const url = f['application/pdf'] || f['application/epub+zip'] || '';
     const au = ((j.authors && j.authors[0] && j.authors[0].name) || '').replace(/,.*/, '');
@@ -541,7 +541,7 @@ export default {
     if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
     if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length }), { headers: { 'content-type': 'application/json' } }); }
-    if (url.pathname === '/health/sources') { const out = {}; try { const r = await fetch('https://gutendex.com/books?languages=ar&page=1'); out.gutendex = { status: r.status, count: r.ok ? (await r.json()).count : null }; } catch (e) { out.gutendex = { error: String(e && e.message) }; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
+    if (url.pathname === '/health/sources') { const out = {}; try { const r = await fetch('https://gutendex.com/books?languages=ar&page=1', { signal: AbortSignal.timeout(8000) }); out.gutendex = { status: r.status, count: r.ok ? (await r.json()).count : null }; } catch (e) { out.gutendex = { error: String(e && e.message) }; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
     await ensureCatalog();
