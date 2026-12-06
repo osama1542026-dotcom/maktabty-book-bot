@@ -70,7 +70,7 @@ function bkey(s) { return norm(String(s == null ? '' : s)).replace(/[^\p{L}\p{N}
 
 const CATS = {
   'ادب': ['literature', 'literary.criticism'], 'روايات': ['novels'], 'روايات مترجمه': ['translated'], 'قصص اطفال': ['children.stories'], 'قصص الاطفال': ['children.stories'], 'رواية': ['novels'],
-  'تاريخ': ['history'], 'فلسفه': ['philosophy'], 'علوم': ['science'], 'علم': ['science'],
+  'قواميس': ['dict'], 'قواميس ومعاجم': ['dict'], 'معاجم': ['dict'], 'تاريخ': ['history'], 'فلسفه': ['philosophy'], 'علوم': ['science'], 'علم': ['science'],
   'نفس': ['psychology'], 'تنميه': ['psychology', 'business'], 'اطفال': ['children.stories'],
   'مسرحيات': ['plays'], 'بوليسي': ['detective.fiction'], 'شعر': ['poetry'], 'اقتصاد': ['economics'],
   'سياسه': ['politics'], 'سير': ['biographies'], 'تراجم': ['biographies'], 'رحلات': ['travel.literature'],
@@ -79,7 +79,7 @@ const CATS = {
   'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'], 'علم النفس': ['psychology'], 'الفلسفه': ['philosophy'], 'كتب فلسفه': ['philosophy'],
 };
 
-const MENU = { keyboard: [[{ text: '📖 الروايات والقصص' }, { text: '🕌 كتب دينية' }], [{ text: '🧠 علم النفس' }, { text: '🏛️ الفلسفة' }], [{ text: '📜 تاريخ' }, { text: '🗳️ السياسة' }], [{ text: '🎈 قصص أطفال' }, { text: '🕵️ قصص دفتر المفتش' }], [{ text: '⚖️ قانون' }, { text: '📚 كل المجالات' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: '📖 الروايات والقصص' }, { text: '🕌 كتب دينية' }], [{ text: '🧠 علم النفس' }, { text: '🏛️ الفلسفة' }], [{ text: '📜 تاريخ' }, { text: '🗳️ السياسة' }], [{ text: '🎈 قصص أطفال' }, { text: '🕵️ قصص دفتر المفتش' }], [{ text: '⚖️ قانون' }, { text: '📖 قواميس ومعاجم' }], [{ text: '📚 كل المجالات' }]], resize_keyboard: true, is_persistent: true };
 const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
 const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
@@ -96,7 +96,7 @@ const IDMAP = new Map();
 for (const b of BOOKS) { IDSET.add(b.id); IDMAP.set(b.id, b); }
 
 const EXTRA_BASE = 'https://raw.githubusercontent.com/osama1542026-dotcom/maktabty-book-bot/main/';
-const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json', 'extra5.json', 'extra6.json'];
+const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json', 'extra5.json', 'extra6.json', 'extra7.json'];
 let EXTRA_LOADED = false, EXTRA_COUNT = 0;
 function mergeExtra(data) {
   if (!data) return;
@@ -184,6 +184,7 @@ const SECT = { 'علم النفس': ['psychology', '🧠 علم النفس'], '�
 const sectKeyByCat = (cat) => Object.keys(SECT).find((k) => SECT[k][0] === cat) || null;
 const SECT_ALIAS = { 'نفس': 'علم النفس', 'سيكولوجيه': 'علم النفس', 'فلسفه': 'الفلسفة', 'سياسه': 'السياسة' };
 const CATALOG = [['روايات', 'novels'], ['أدب وقصص', 'literature'], ['قصص أطفال', 'children.stories'], ['شعر', 'poetry'], ['مسرحيات', 'plays'], ['بوليسي', 'detective.fiction'], ['خيال علمي', 'science.fiction'], ['نقد أدبي', 'literary.criticism'], ['رحلات', 'travel.literature'], ['تاريخ', 'history'], ['تراجم وسير', 'biographies'], ['فلسفة', 'philosophy'], ['علم نفس', 'psychology'], ['علوم اجتماعية', 'social.sciences'], ['اقتصاد', 'economics'], ['سياسة', 'politics'], ['إدارة أعمال', 'business'], ['علوم', 'science'], ['تكنولوجيا', 'technology'], ['جغرافيا', 'geography'], ['فنون', 'arts'], ['ألسنيات', 'linguistics'], ['صحة', 'health'], ['بيئة', 'environmental.sciences'], ['أديان', 'religions']];
+CATALOG.push(['قواميس ومعاجم', 'dict']);
 function showCat(env, chat, cat, label) {
   STATE.set(chat, { lvl: 's', cat, label, off: 0 });
   return tg(env, 'sendMessage', { chat_id: chat, text: `${label}: ${catPool(cat).length} كتاب — من مصادر مجانية قانونية.\nاختار من تحت 👇`, reply_markup: { keyboard: [[{ text: '📚 كل الكتب' }, { text: '✍️ حسب المؤلف' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true } });
@@ -193,6 +194,11 @@ function showStories(env, chat) {
   const n = catPool('stories').length;
   STATE.set(chat, { lvl: 's', cat: 'stories', label: '🕵️ قصص دفتر المفتش', off: 0 });
   return tg(env, 'sendMessage', { chat_id: chat, text: `🕵️ قصص دفتر المفتش: ${n} قصة من مدونة «دفتر المفتش».\nكل قصة كارت لوحده فيه الغلاف والوصف ولينك القراءة على المدونة.\nاختار قصة من تحت 👇`, reply_markup: { keyboard: [[{ text: '📚 كل القصص' }, { text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true } });
+}
+function showDict(env, chat) {
+  const n = catPool('dict').length;
+  STATE.set(chat, { lvl: 'f', cat: 'dict', off: 0 });
+  return tg(env, 'sendMessage', { chat_id: chat, text: `📖 قواميس ومعاجم: ${n} معجم — عربي، وعربي-إنجليزي، وإنجليزي-إنجليزي.\nكل كارت فيه اسم المعجم والمصدر واللينك ووصف سطر واحد.\nاختار من تحت 👇`, reply_markup: flatKb('dict', 0).kb });
 }
 const HUB_PAGE = 8;
 function showHub(env, chat, off) {
@@ -280,7 +286,7 @@ async function sendBook(env, chat, kind, id) {
       const page = b.src || ('https://www.noor-book.com/book/' + id);
       const srcName = b.label || 'مكتبة نور';
       await sendCover(env, chat, b.cover || null, b.title, b.author || '');
-      const nl = [b.title, b.author ? '✍️ ' + b.author : '', '📚 المصدر: ' + srcName, '🔗 ' + page, '📜 التحميل من صفحة المصدر نفسها — راجع الرخصة على الصفحة قبل أي إعادة نشر.'].filter(Boolean).join('\n');
+      const nl = [b.title, b.author ? '✍️ ' + b.author : '', b.desc ? '📝 ' + b.desc : '', '📚 المصدر: ' + srcName, '🔗 ' + page, '📜 التحميل من صفحة المصدر نفسها — راجع الرخصة على الصفحة قبل أي إعادة نشر.'].filter(Boolean).join('\n');
       return tg(env, 'sendMessage', { chat_id: chat, text: nl.slice(0, 3800), reply_markup: MENU });
     }
     if (kind === 'd') {
@@ -480,6 +486,7 @@ async function onText(env, chat, text, msg) {
   const ad = ADULT.find((x) => bkey(q) === bkey(x[2] + ' ' + x[1]) || bkey(q) === bkey(x[1]));
   if (ad) { STATE.set(chat, { lvl: 'a', cat: ad[0], off: 0, adult: true }); const r = authorKb(ad[0], 0); return tg(env, 'sendMessage', { chat_id: chat, text: `📕 ${ad[1]}: ${catPool(ad[0]).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
   if (['كل المجالات', 'المجالات', 'كل الاقسام', 'الأقسام'].some((x) => bkey(q) === bkey(x))) return showHub(env, chat, 0);
+  if (['قواميس ومعاجم', 'قواميس', 'معاجم', 'المعاجم', 'قاموس', 'قواميس ومعاجم 📖'].some((x) => bkey(q) === bkey(x))) return showDict(env, chat);
   if (['قصص دفتر المفتش', 'دفتر المفتش', 'قصص المفتش', 'قصص دفتر المفتش 🕵️'].some((x) => bkey(q) === bkey(x))) return showStories(env, chat);
   if (bkey(q) === bkey('كل القصص')) { const r = flatKb('stories', 0); STATE.set(chat, { lvl: 'f', cat: 'stories', off: 0 }); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool('stories').length} قصة. اختار من تحت 👇`, reply_markup: r.kb }); }
   if (['جوتنبرج', 'جوتنبيرج', 'كتب جوتنبرج', 'مشروع جوتنبرج', 'كتب مشروع جوتنبرج'].some((x) => bkey(q) === bkey(x))) return showGut(env, chat, 1);
@@ -579,7 +586,7 @@ export default {
     }
     if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
-    if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length, politics: catPool('politics').length, stories: catPool('stories').length }), { headers: { 'content-type': 'application/json' } }); }
+    if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, dict: catPool('dict').length, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length, politics: catPool('politics').length, stories: catPool('stories').length }), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/selftest') {
       await ensureCatalog();
       const res = [];
@@ -601,6 +608,9 @@ export default {
       if (bn) await run('book:noor', (e2) => sendBook(e2, 999, 'n', bn.id));
       if (bw) await run('book:wiki', (e2) => sendBook(e2, 999, 'w', bw.id));
       await run('sect:stories', (e2) => showStories(e2, 999));
+      await run('sect:dict', (e2) => showDict(e2, 999));
+      const bdict = BOOKS.find((b) => b.cats.includes('dict'));
+      if (bdict) await run('book:dict', (e2) => sendBook(e2, 999, 'n', bdict.id));
       const bd = BOOKS.find((b) => b.kind === 'd');
       if (bd) await run('book:story', (e2) => sendBook(e2, 999, 'd', bd.id));
       const bl = [...BOOKS].reverse().find((b) => b.kind === 'n');
