@@ -1,9 +1,11 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v21 stories 2026-12-06T13:12Z';
+const BUILD = 'welcome-v22 desc 2026-12-06T13:20Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
-const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت وإسلام هاوس وويكي مصدر.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
+const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
+const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
+const BOT_SHORT = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا. أكتر من ٧١٠٠ كتاب مجانًا.';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
 const REQ_MARK = '📩 اطلب كتاب';
 const IH = 'https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main';
@@ -545,6 +547,28 @@ export default {
     if (url.pathname === '/setup') {
       const r = await tg(env, 'setWebhook', { url: url.origin + '/hook', secret_token: env.WEBHOOK_SECRET, drop_pending_updates: true, allowed_updates: ['message', 'callback_query'] });
       return new Response(JSON.stringify(r));
+    }
+    if (url.pathname === '/setdesc') {
+      const d1 = await tg(env, 'setMyDescription', { description: BOT_DESC });
+      const s1 = await tg(env, 'setMyShortDescription', { short_description: BOT_SHORT });
+      const g1 = await tg(env, 'getMyDescription', {});
+      const g2 = await tg(env, 'getMyShortDescription', {});
+      return new Response(JSON.stringify({ set: [d1, s1], now: g1, short: g2 }), { headers: { 'content-type': 'application/json' } });
+    }
+    if (url.pathname === '/counts') {
+      await ensureCatalog();
+      const cats = {};
+      const put = (label, cat) => { const p = catPool(cat); cats[cat] = { label, n: p.length, au: new Set(p.map(auName)).size }; };
+      for (const [label, cat] of CATALOG) put(label, cat);
+      for (const [ar, label] of ADULT) put(label, ar);
+      for (const [ar, cat] of REL) put(ar, cat);
+      const tops = {};
+      for (const cat of ['novels', 'literature', 'history', 'philosophy', 'psychology', 'politics', 'religions', 'poetry', 'plays', 'detective.fiction', 'science.fiction', 'children.stories', 'translated', 'biographies', 'social.sciences', 'economics', 'science']) {
+        const m = new Map();
+        for (const b of catPool(cat)) { const k = auName(b); m.set(k, (m.get(k) || 0) + 1); }
+        tops[cat] = [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6);
+      }
+      return new Response(JSON.stringify({ build: BUILD, total: BOOKS.length, cats, tops, stories: catPool('stories').length, religions: catPool('religions').length }), { headers: { 'content-type': 'application/json' } });
     }
     if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
