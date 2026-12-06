@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v14.1 wikisource 2026-12-06T04:20Z';
+const BUILD = 'welcome-v14.2 wikisource 2026-12-06T04:25Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -111,11 +111,7 @@ async function ensureCatalog() {
   EXTRA_LOADED = true;
   try {
     let r = null;
-    if (typeof caches !== 'undefined' && caches.default) { try { r = await caches.default.match(EXTRA_URL); } catch (e) {} }
-    if (!r) {
-      r = await fetch(EXTRA_URL, { cf: { cacheTtl: 21600, cacheEverything: true } });
-      if (r && r.ok && typeof caches !== 'undefined' && caches.default) { try { await caches.default.put(EXTRA_URL, r.clone()); } catch (e) {} }
-    }
+    try { r = await fetch(EXTRA_URL, { cf: { cacheTtl: 300, cacheEverything: true } }); } catch (e) { r = null; }
     if (r && r.ok) mergeExtra(await r.json());
   } catch (e) { EXTRA_LOADED = false; }
 }
