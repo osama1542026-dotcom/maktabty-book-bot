@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v22 desc 2026-12-06T13:20Z';
+const BUILD = 'welcome-v23 tree 2026-12-06T13:35Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
@@ -79,7 +79,7 @@ const CATS = {
   'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'], 'علم النفس': ['psychology'], 'الفلسفه': ['philosophy'], 'كتب فلسفه': ['philosophy'],
 };
 
-const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }, { text: '🗳️ السياسة' }], [{ text: '🕵️ قصص دفتر المفتش' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: '📖 الروايات والقصص' }, { text: '🕌 كتب دينية' }], [{ text: '🧠 علم النفس' }, { text: '🏛️ الفلسفة' }], [{ text: '📜 تاريخ' }, { text: '🗳️ السياسة' }], [{ text: '🎈 قصص أطفال' }, { text: '🕵️ قصص دفتر المفتش' }], [{ text: '⚖️ قانون' }, { text: '📚 كل المجالات' }]], resize_keyboard: true, is_persistent: true };
 const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
 const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
@@ -471,7 +471,7 @@ async function onText(env, chat, text, msg) {
   const rel = REL.find((x) => bkey(q) === bkey(x[0]));
   if (rel) { STATE.delete(chat); return showRel(env, chat, rel[1], 1); }
   if (bkey(q) === 'قانون' || bkey(q) === 'قوانين' || bkey(q) === bkey('كتب قانون') || bkey(q) === bkey('كتب قانونيه')) return showLaw(env, chat);
-  if (['قصص وروايات للكبار', 'قصص وروايات', 'قصص للكبار', 'قصص الكبار', 'قصص'].some((x) => bkey(q) === bkey(x))) { STATE.delete(chat); return showAdult(env, chat); }
+  if (['قصص وروايات للكبار', 'قصص وروايات', 'قصص للكبار', 'قصص الكبار', 'قصص', 'الروايات والقصص', 'روايات وقصص'].some((x) => bkey(q) === bkey(x))) { STATE.delete(chat); return showAdult(env, chat); }
   const ad = ADULT.find((x) => bkey(q) === bkey(x[2] + ' ' + x[1]) || bkey(q) === bkey(x[1]));
   if (ad) { STATE.set(chat, { lvl: 'a', cat: ad[0], off: 0, adult: true }); const r = authorKb(ad[0], 0); return tg(env, 'sendMessage', { chat_id: chat, text: `📕 ${ad[1]}: ${catPool(ad[0]).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
   if (['كل المجالات', 'المجالات', 'كل الاقسام', 'الأقسام'].some((x) => bkey(q) === bkey(x))) return showHub(env, chat, 0);
