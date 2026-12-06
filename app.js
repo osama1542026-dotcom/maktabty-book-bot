@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v18 buttons-fixed 2026-12-06T12:00Z';
+const BUILD = 'welcome-v19 sources 2026-12-06T12:10Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت وإسلام هاوس وويكي مصدر.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -97,7 +97,7 @@ function mergeExtra(data) {
   for (const row of (data.books || [])) {
     const id = String(row[0] || '');
     if (!id || BOOKS.some((b) => b.id === id)) continue;
-    BOOKS.push({ id, kind: String(row[4] || 'h'), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) });
+    BOOKS.push({ id, kind: String(row[4] || 'h'), src: String(row[5] || ''), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) });
     EXTRA_COUNT++;
   }
   for (const [id, c] of Object.entries(data.retag || {})) {
@@ -264,11 +264,18 @@ async function sendDocNamed(env, chat, url, title, caption) {
 
 async function sendBook(env, chat, kind, id) {
   try {
+    if (kind === 'n') {
+      const b = BOOKS.find((x) => x.id === id) || { title: id, author: '', src: '' };
+      const page = b.src || ('https://www.noor-book.com/book/' + id);
+      await sendCover(env, chat, null, b.title, b.author || '');
+      const nl = [b.title, b.author ? '✍️ ' + b.author : '', '📚 المصدر: مكتبة نور', '🔗 ' + page, '📜 التحميل من صفحة المصدر نفسها — راجع الرخصة على الصفحة قبل أي إعادة نشر.'].filter(Boolean).join('\n');
+      return tg(env, 'sendMessage', { chat_id: chat, text: nl.slice(0, 3800), reply_markup: MENU });
+    }
     if (kind === 'w') {
       const b = BOOKS.find((x) => x.id === id) || { title: id, author: '' };
       const page = 'https://ar.wikisource.org/wiki/' + encodeURIComponent(String(b.title).replace(/ /g, '_'));
       await sendCover(env, chat, null, b.title, b.author || '');
-      const wl = [b.title, b.author ? '✍️ ' + b.author : '', '📚 نص كامل على ويكي مصدر — من الصفحة تقدر تقرا أو تحمّل PDF.', '🔗 ' + page, '📜 النص ملكية عامة، والصفحة منشورة تحت رخصة CC BY-SA.'].filter(Boolean).join('\n');
+      const wl = [b.title, b.author ? '✍️ ' + b.author : '', '📚 المصدر: ويكي مصدر (نص كامل + تحميل PDF من الصفحة)', '🔗 ' + page, '📜 النص ملكية عامة، والصفحة منشورة تحت رخصة CC BY-SA.'].filter(Boolean).join('\n');
       return tg(env, 'sendMessage', { chat_id: chat, text: wl.slice(0, 3800), reply_markup: MENU });
     }
     const info = await resolve(kind, id);
