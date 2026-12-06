@@ -1,9 +1,9 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v17 buttons-politics 2026-12-06T11:55Z';
+const BUILD = 'welcome-v18 buttons-fixed 2026-12-06T12:00Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
-const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
+const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت وإسلام هاوس وويكي مصدر.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
 const REQ_MARK = '📩 اطلب كتاب';
 const IH = 'https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main';
@@ -77,7 +77,7 @@ const CATS = {
   'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'], 'علم النفس': ['psychology'], 'الفلسفه': ['philosophy'], 'كتب فلسفه': ['philosophy'],
 };
 
-const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }, { text: '🗳️ السياسة' }], [{ text: '🌍 جوتنبرج' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }, { text: '🗳️ السياسة' }]], resize_keyboard: true, is_persistent: true };
 const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
 const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
@@ -205,23 +205,7 @@ async function gutPage(page) {
   return { items, next: !!j.next, count: j.count || 0 };
 }
 async function showGut(env, chat, page) {
-  const p = page || 1;
-  let g;
-  try { g = await gutPage(p); } catch (e) { return tg(env, 'sendMessage', { chat_id: chat, text: 'مشروع جوتنبرج مش متاح دلوقتي. جرب تاني بعد شوية.', reply_markup: MENU }); }
-  const { items, next, count } = g;
-  if (!items.length) return tg(env, 'sendMessage', { chat_id: chat, text: 'مفيش كتب في الصفحة دي.', reply_markup: MENU });
-  const rows = items.map((b) => {
-    const au = ((b.authors && b.authors[0] && b.authors[0].name) || '').replace(/,.*/, '');
-    const t = String(b.title || '').split(':')[0].trim();
-    const s = au ? `${t} — ${au}` : t;
-    return [{ text: s.slice(0, 46) + ' 〔g:' + b.id + '〕' }];
-  });
-  const nav = [];
-  if (next) nav.push({ text: 'المزيد ➡️' });
-  nav.push({ text: 'رجوع للمجالات ↩️' });
-  rows.push(nav);
-  STATE.set(chat, { lvl: 'g', page: p });
-  return tg(env, 'sendMessage', { chat_id: chat, text: `🌍 مشروع جوتنبرج — ${count} كتاب عربي في الملكية العامة.\nالكتب دي مجانية وقانونية، والرابط بيوَدّي على صفحة الكتاب الرسمية. اختار كتاب 👇`, reply_markup: { keyboard: rows, resize_keyboard: true, is_persistent: true } });
+  return tg(env, 'sendMessage', { chat_id: chat, text: 'مشروع جوتنبرج مفيهوش كتب عربية (المكتبة العربية عنده بتعد بالواحد).\nعندنا بداله: هنداوي، أرشيف الإنترنت، إسلام هاوس، وويكي مصدر — اختار مجال من تحت 👇', reply_markup: MENU });
 }
 function flatKb(cat, off) {
   const pool = catPool(cat);
@@ -331,12 +315,7 @@ async function searchArchive(q, limit = 5) {
   } catch (e) { return []; }
 }
 
-async function searchGutenberg(q, limit = 4) {
-  try {
-    const j = await (await fetch('https://gutendex.com/books/?search=' + encodeURIComponent(q), { signal: AbortSignal.timeout(6000) })).json();
-    return j.results.slice(0, limit).map((b) => ({ id: String(b.id), title: (b.title || '').slice(0, 80), author: ((b.authors && b.authors[0] && b.authors[0].name) || '').slice(0, 40) }));
-  } catch (e) { return []; }
-}
+async function searchGutenberg(q, limit = 4) { return []; }
 
 async function resolve(kind, id) {
   if (kind === 'h') {
@@ -500,9 +479,9 @@ async function onText(env, chat, text, msg) {
   if (st[1].status === 'fulfilled' && st[1].value) g = st[1].value;
   const kk = (books, kind) => books.map((b) => [{ text: (label(b).slice(0, 55) + ' 〔' + (b.kind || kind) + ':' + b.id + '〕') }]);
   const rows = [...kk(h, 'h'), ...kk(a, 'a'), ...kk(g, 'g')];
-  if (!rows.length) return tg(env, 'sendMessage', { chat_id: chat, text: `ملقتش نسخة مجانية من «${q}» في هنداوي ولا أرشيف الإنترنت ولا جوتنبرج.\nجرب اسم تاني، أو اسم المؤلف لوحده، أو اختار مجال من تحت 👇`, reply_markup: MENU });
+  if (!rows.length) return tg(env, 'sendMessage', { chat_id: chat, text: `ملقتش نسخة مجانية من «${q}» في هنداوي ولا أرشيف الإنترنت ولا ويكي مصدر.\nجرب اسم تاني، أو اسم المؤلف لوحده، أو اختار مجال من تحت 👇`, reply_markup: MENU });
   const kr = rows.slice(0, 14); kr.push([{ text: 'رجوع للمجالات ↩️' }]);
-  return tg(env, 'sendMessage', { chat_id: chat, text: 'لقيت دول (هنداوي، أرشيف الإنترنت، جوتنبرج). اختار من تحت 👇', reply_markup: { keyboard: kr, resize_keyboard: true, is_persistent: true } });
+  return tg(env, 'sendMessage', { chat_id: chat, text: 'لقيت دول (هنداوي، أرشيف الإنترنت، ويكي مصدر). اختار من تحت 👇', reply_markup: { keyboard: kr, resize_keyboard: true, is_persistent: true } });
 }
 
 async function onButton(env, cq) {
