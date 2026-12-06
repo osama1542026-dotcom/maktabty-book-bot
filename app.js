@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v39 label 2026-12-06T18:50Z';
+const BUILD = 'welcome-v40 label 2026-12-06T18:52Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.';
@@ -97,8 +97,6 @@ function tagTrans(b) {
 for (const b of BOOKS) tagTrans(b);
 const IDSET = new Set();
 const IDMAP = new Map();
-const SRCSET = new Set();
-let DUP_COUNT = 0;
 for (const b of BOOKS) { IDSET.add(b.id); IDMAP.set(b.id, b); }
 
 const EXTRA_BASE = 'https://raw.githubusercontent.com/osama1542026-dotcom/maktabty-book-bot/main/';
@@ -109,12 +107,6 @@ function mergeExtra(data) {
   for (const row of (data.books || [])) {
     const id = String(row[0] || '');
     if (!id || IDSET.has(id)) continue;
-    const srcU = String(row[5] || '');
-    let dupKey = '';
-    const mRev = srcU.match(/book\/review\/(\d+)/);
-    if (mRev) dupKey = 'noor:' + mRev[1];
-    else if (srcU) dupKey = 'src:' + srcU;
-    if (dupKey) { if (SRCSET.has(dupKey)) { DUP_COUNT++; continue; } SRCSET.add(dupKey); }
     const nb = { id, kind: String(row[4] || 'h'), src: String(row[5] || ''), cover: String(row[6] || ''), label: String(row[7] || ''), desc: String(row[8] || ''), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) };
     BOOKS.push(nb); IDSET.add(id); IDMAP.set(id, nb);
     EXTRA_COUNT++;
@@ -600,7 +592,7 @@ export default {
     }
     if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
-    if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, dups: DUP_COUNT, dict: catPool('dict').length, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length, politics: catPool('politics').length, stories: catPool('stories').length }), { headers: { 'content-type': 'application/json' } }); }
+    if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, dict: catPool('dict').length, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length, politics: catPool('politics').length, stories: catPool('stories').length }), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/selftest') {
       await ensureCatalog();
       const res = [];
