@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v25 sources 2026-12-06T14:00Z';
+const BUILD = 'welcome-v26 sources 2026-12-06T14:05Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
@@ -599,6 +599,8 @@ export default {
       await run('sect:stories', (e2) => showStories(e2, 999));
       const bd = BOOKS.find((b) => b.kind === 'd');
       if (bd) await run('book:story', (e2) => sendBook(e2, 999, 'd', bd.id));
+      const bl = [...BOOKS].reverse().find((b) => b.kind === 'n');
+      if (bl) await run('book:waqfeya', (e2) => sendBook(e2, 999, 'n', bl.id));
       for (const st of steps.slice(from, to)) await run(st[0], st[1]);
       if (to < 999) return new Response(JSON.stringify({ total: steps.length, ran: res.length, res }), { headers: { 'content-type': 'application/json' } });
       await run('hub:category', (e2) => { STATE.set(999, { lvl: 'h', off: 0 }); return T(e2, '📚 ' + CATALOG[0][0] + ' (' + catPool(CATALOG[0][1]).length + ') 〔c:0〕'); });
