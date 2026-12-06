@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v13 extra-sources 2026-12-06T03:00Z';
+const BUILD = 'welcome-v14 wikisource-link 2026-12-06T04:15Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -283,6 +283,13 @@ async function sendDocNamed(env, chat, url, title, caption) {
 
 async function sendBook(env, chat, kind, id) {
   try {
+    if (kind === 'w') {
+      const b = BOOKS.find((x) => x.id === id) || { title: id, author: '' };
+      const page = 'https://ar.wikisource.org/wiki/' + encodeURIComponent(String(b.title).replace(/ /g, '_'));
+      await sendCover(env, chat, null, b.title, b.author || '');
+      const wl = [b.title, b.author ? '✍️ ' + b.author : '', '📚 نص كامل على ويكي مصدر — من الصفحة تقدر تقرا أو تحمّل PDF.', '🔗 ' + page, '📜 النص ملكية عامة، والصفحة منشورة تحت رخصة CC BY-SA.'].filter(Boolean).join('\n');
+      return tg(env, 'sendMessage', { chat_id: chat, text: wl.slice(0, 3800), reply_markup: MENU });
+    }
     const info = await resolve(kind, id);
     const { title, author, blurb, url } = info;
     const capParts = [title];
