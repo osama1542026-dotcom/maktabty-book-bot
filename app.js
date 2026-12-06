@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v27 multifile 2026-12-06T14:20Z';
+const BUILD = 'welcome-v28 fastmerge 2026-12-06T14:25Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
@@ -91,6 +91,9 @@ function tagTrans(b) {
   if (b.cats.some((c) => FICT.includes(c)) && FOREIGN.some((f) => norm(b.author).includes(f))) b.cats.push('translated');
 }
 for (const b of BOOKS) tagTrans(b);
+const IDSET = new Set();
+const IDMAP = new Map();
+for (const b of BOOKS) { IDSET.add(b.id); IDMAP.set(b.id, b); }
 
 const EXTRA_BASE = 'https://raw.githubusercontent.com/osama1542026-dotcom/maktabty-book-bot/main/';
 const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json'];
@@ -99,16 +102,16 @@ function mergeExtra(data) {
   if (!data) return;
   for (const row of (data.books || [])) {
     const id = String(row[0] || '');
-    if (!id || BOOKS.some((b) => b.id === id)) continue;
-    BOOKS.push({ id, kind: String(row[4] || 'h'), src: String(row[5] || ''), cover: String(row[6] || ''), label: String(row[7] || ''), desc: String(row[8] || ''), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) });
+    if (!id || IDSET.has(id)) continue;
+    const nb = { id, kind: String(row[4] || 'h'), src: String(row[5] || ''), cover: String(row[6] || ''), label: String(row[7] || ''), desc: String(row[8] || ''), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) };
+    BOOKS.push(nb); IDSET.add(id); IDMAP.set(id, nb);
     EXTRA_COUNT++;
   }
   for (const [id, c] of Object.entries(data.retag || {})) {
-    const b = BOOKS.find((x) => x.id === id);
+    const b = IDMAP.get(id);
     if (!b) continue;
     for (const cc of String(c).split(' :: ')) if (!b.cats.includes(cc)) b.cats.push(cc);
   }
-  for (const b of BOOKS) tagTrans(b);
 }
 async function ensureCatalog() {
   if (EXTRA_LOADED) return;
@@ -116,6 +119,7 @@ async function ensureCatalog() {
   try {
     const rs = await Promise.allSettled(EXTRA_FILES.map((f) => fetch(EXTRA_BASE + f + '?v=' + encodeURIComponent(BUILD), { cf: { cacheTtl: 300, cacheEverything: true } })));
     for (const x of rs) { if (x.status === 'fulfilled' && x.value && x.value.ok) { try { mergeExtra(await x.value.json()); } catch (e) {} } }
+    for (const b of BOOKS) tagTrans(b);
   } catch (e) { EXTRA_LOADED = false; }
 }
 
