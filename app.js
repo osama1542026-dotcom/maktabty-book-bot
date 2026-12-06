@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v12.1 gutenberg-link 2026-12-06T02:45Z';
+const BUILD = 'welcome-v13 extra-sources 2026-12-06T03:00Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -96,7 +96,7 @@ function mergeExtra(data) {
   for (const row of (data.books || [])) {
     const id = String(row[0] || '');
     if (!id || BOOKS.some((b) => b.id === id)) continue;
-    BOOKS.push({ id, title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) });
+    BOOKS.push({ id, kind: String(row[4] || 'h'), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) });
     EXTRA_COUNT++;
   }
   for (const [id, c] of Object.entries(data.retag || {})) {
@@ -229,7 +229,7 @@ async function showGut(env, chat, page) {
 function flatKb(cat, off) {
   const pool = catPool(cat);
   const items = pool.slice(off, off + PAGE);
-  const rows = items.map((b) => [{ text: btnText(b).slice(0, 44) + ' 〔h:' + b.id + '〕' }]);
+  const rows = items.map((b) => [{ text: btnText(b).slice(0, 44) + ' 〔' + (b.kind || 'h') + ':' + b.id + '〕' }]);
   const nav = [];
   if (off + PAGE < pool.length) nav.push({ text: 'المزيد ➡️' });
   nav.push({ text: 'رجوع للمجالات ↩️' });
@@ -483,13 +483,13 @@ async function onText(env, chat, text, msg) {
     return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(fk).length} كتاب عند ${r.total} مؤلف في «${q}». اختار مؤلف 👇`, reply_markup: r.kb });
   }
   const exact = BOOKS.find((b) => norm(b.title) === norm(q)) || BOOKS.find((b) => norm(btnText(b)) === norm(q));
-  if (exact) { await sendBook(env, chat, 'h', exact.id); return { ok: true }; }
+  if (exact) { await sendBook(env, chat, exact.kind || 'h', exact.id); return { ok: true }; }
   let h = [], a = [], g = [];
   try { h = searchHindawi(q) || []; } catch (e) { h = []; }
   const st = await Promise.allSettled([searchArchive(q), searchGutenberg(q)]);
   if (st[0].status === 'fulfilled' && st[0].value) a = st[0].value;
   if (st[1].status === 'fulfilled' && st[1].value) g = st[1].value;
-  const kk = (books, kind) => books.map((b) => [{ text: (label(b).slice(0, 55) + ' 〔' + kind + ':' + b.id + '〕') }]);
+  const kk = (books, kind) => books.map((b) => [{ text: (label(b).slice(0, 55) + ' 〔' + (b.kind || kind) + ':' + b.id + '〕') }]);
   const rows = [...kk(h, 'h'), ...kk(a, 'a'), ...kk(g, 'g')];
   if (!rows.length) return tg(env, 'sendMessage', { chat_id: chat, text: `ملقتش نسخة مجانية من «${q}» في هنداوي ولا أرشيف الإنترنت ولا جوتنبرج.\nجرب اسم تاني، أو اسم المؤلف لوحده، أو اختار مجال من تحت 👇`, reply_markup: MENU });
   const kr = rows.slice(0, 14); kr.push([{ text: 'رجوع للمجالات ↩️' }]);
