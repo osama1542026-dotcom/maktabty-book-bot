@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v31 label 2026-12-06T15:20Z';
+const BUILD = 'welcome-v32 label 2026-12-06T15:35Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
@@ -96,7 +96,7 @@ const IDMAP = new Map();
 for (const b of BOOKS) { IDSET.add(b.id); IDMAP.set(b.id, b); }
 
 const EXTRA_BASE = 'https://raw.githubusercontent.com/osama1542026-dotcom/maktabty-book-bot/main/';
-const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json', 'extra5.json', 'extra6.json', 'extra7.json'];
+const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json', 'extra5.json', 'extra6.json', 'extra7.json', 'extra8.json'];
 let EXTRA_LOADED = false, EXTRA_COUNT = 0;
 function mergeExtra(data) {
   if (!data) return;
