@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v11 all-fields 2026-12-06T02:10Z';
+const BUILD = 'welcome-v12 gutenberg-link 2026-12-06T02:40Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = 'أهلاً بيك في مكتبتي 📚\nبجيبلك كتب PDF مجانية وقانونية من هنداوي وأرشيف الإنترنت ومشروع جوتنبرج.\nاكتب اسم كتاب أو مؤلف، أو اختار مجال من تحت 👇\nولو الكتاب مش لاقيه اكتب: اطلب كتاب: اسم الكتاب';
 const WELCOME_KB = { inline_keyboard: [[{ text: '📖 تصفح الكتب', callback_data: 'n:browse' }, { text: '🔎 ابحث عن كتاب', callback_data: 'n:search' }], [{ text: '📩 اطلب كتاب', callback_data: 'n:request' }, { text: '❓ مساعدة', callback_data: 'n:help' }]] };
@@ -76,7 +76,7 @@ const CATS = {
   'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'], 'علم النفس': ['psychology'], 'الفلسفه': ['philosophy'], 'كتب فلسفه': ['philosophy'],
 };
 
-const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: 'روايات' }, { text: 'قصص وروايات للكبار' }], [{ text: 'قصص أطفال' }, { text: 'روايات مترجمة' }], [{ text: 'علم النفس' }, { text: 'الفلسفة' }], [{ text: 'تنمية' }, { text: 'تاريخ' }], [{ text: 'قانون' }, { text: 'كتب دينية' }], [{ text: '📚 كل المجالات' }], [{ text: '🌍 جوتنبرج' }]], resize_keyboard: true, is_persistent: true };
 const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
 const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
@@ -197,6 +197,35 @@ function showHub(env, chat, off) {
   STATE.set(chat, { lvl: 'h', off });
   return tg(env, 'sendMessage', { chat_id: chat, text: '📚 كل المجالات — اختار مجال 👇', reply_markup: { keyboard: rows, resize_keyboard: true, is_persistent: true } });
 }
+
+const GUT_API = 'https://gutendex.com/books';
+const GUT_PAGE = 10;
+async function gutPage(page) {
+  const r = await fetch(`${GUT_API}?languages=ar&page=${page}`, { headers: { 'user-agent': 'MaktabtyBot/1.0' } });
+  if (!r.ok) throw new Error('gut ' + r.status);
+  const j = await r.json();
+  const items = (j.results || []).filter((b) => b.copyright === false);
+  return { items, next: !!j.next, count: j.count || 0 };
+}
+async function showGut(env, chat, page) {
+  const p = page || 1;
+  let g;
+  try { g = await gutPage(p); } catch (e) { return tg(env, 'sendMessage', { chat_id: chat, text: 'مشروع جوتنبرج مش متاح دلوقتي. جرب تاني بعد شوية.', reply_markup: MENU }); }
+  const { items, next, count } = g;
+  if (!items.length) return tg(env, 'sendMessage', { chat_id: chat, text: 'مفيش كتب في الصفحة دي.', reply_markup: MENU });
+  const rows = items.map((b) => {
+    const au = ((b.authors && b.authors[0] && b.authors[0].name) || '').replace(/,.*/, '');
+    const t = String(b.title || '').split(':')[0].trim();
+    const s = au ? `${t} — ${au}` : t;
+    return [{ text: s.slice(0, 46) + ' 〔g:' + b.id + '〕' }];
+  });
+  const nav = [];
+  if (next) nav.push({ text: 'المزيد ➡️' });
+  nav.push({ text: 'رجوع للمجالات ↩️' });
+  rows.push(nav);
+  STATE.set(chat, { lvl: 'g', page: p });
+  return tg(env, 'sendMessage', { chat_id: chat, text: `🌍 مشروع جوتنبرج — ${count} كتاب عربي في الملكية العامة.\nالكتب دي مجانية وقانونية، والرابط بيوَدّي على صفحة الكتاب الرسمية. اختار كتاب 👇`, reply_markup: { keyboard: rows, resize_keyboard: true, is_persistent: true } });
+}
 function flatKb(cat, off) {
   const pool = catPool(cat);
   const items = pool.slice(off, off + PAGE);
@@ -260,6 +289,11 @@ async function sendBook(env, chat, kind, id) {
     if (author) capParts.push(author);
     if (blurb) capParts.push(blurb);
     const caption = capParts.join('\n').slice(0, 1000);
+    if (kind === 'g') {
+      await sendCover(env, chat, info.cover, title, author);
+      const ln = [title, author ? '✍️ ' + author : '', blurb || '', '🔗 صفحة الكتاب على مشروع جوتنبرج:\n' + (info.page || ''), '📜 الكتاب في الملكية العامة في أمريكا — راجع نص الرخصة على صفحة المصدر قبل أي إعادة نشر.'].filter(Boolean).join('\n');
+      return tg(env, 'sendMessage', { chat_id: chat, text: ln.slice(0, 3800), reply_markup: MENU });
+    }
     if (!url) throw new Error('no file');
     await sendCover(env, chat, info.cover, title, author);
     let r;
@@ -388,6 +422,7 @@ async function onText(env, chat, text, msg) {
     const st0 = STATE.get(chat);
     if (!st0) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU });
     if (st0.lvl === 'h') return showHub(env, chat, (st0.off || 0) + HUB_PAGE);
+    if (st0.lvl === 'g') return showGut(env, chat, (st0.page || 1) + 1);
     const off = st0.off + PAGE;
     if (st0.lvl === 'f') {
       const rf = flatKb(st0.cat, off);
@@ -436,6 +471,7 @@ async function onText(env, chat, text, msg) {
   const ad = ADULT.find((x) => norm(q) === norm(x[2] + ' ' + x[1]) || norm(q) === norm(x[1]));
   if (ad) { STATE.set(chat, { lvl: 'a', cat: ad[0], off: 0, adult: true }); const r = authorKb(ad[0], 0); return tg(env, 'sendMessage', { chat_id: chat, text: `📕 ${ad[1]}: ${catPool(ad[0]).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
   if (['كل المجالات', 'المجالات', 'كل الاقسام', 'الأقسام'].some((x) => norm(q) === norm(x))) return showHub(env, chat, 0);
+  if (['جوتنبرج', 'جوتنبيرج', 'كتب جوتنبرج', 'مشروع جوتنبرج', 'كتب مشروع جوتنبرج'].some((x) => norm(q) === norm(x))) return showGut(env, chat, 1);
   const sk = Object.keys(SECT).find((k) => [k, k.replace(/^ال/, ''), 'كتب ' + k, 'قسم ' + k].some((x) => norm(q) === norm(x))) || SECT_ALIAS[norm(q)];
   if (sk) { STATE.set(chat, { lvl: 's', cat: SECT[sk][0], off: 0 }); return sectHub(env, chat, sk); }
   if (q === '📚 كل الكتب') { const stx = STATE.get(chat); if (!stx) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); const r = flatKb(stx.cat, 0); STATE.set(chat, { lvl: 'f', cat: stx.cat, off: 0, adult: stx.adult, label: stx.label }); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(stx.cat).length} كتاب. اختار من تحت 👇`, reply_markup: r.kb }); }
@@ -505,6 +541,7 @@ export default {
     if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
     if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length }), { headers: { 'content-type': 'application/json' } }); }
+    if (url.pathname === '/health/sources') { const out = {}; try { const r = await fetch('https://gutendex.com/books?languages=ar&page=1'); out.gutendex = { status: r.status, count: r.ok ? (await r.json()).count : null }; } catch (e) { out.gutendex = { error: String(e && e.message) }; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
     await ensureCatalog();
