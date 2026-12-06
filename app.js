@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v24 tree-fix 2026-12-06T13:40Z';
+const BUILD = 'welcome-v25 sources 2026-12-06T14:00Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — واحدة من أكبر مكتبات الكتب الإلكترونية على تليجرام، وأكترها تنظيمًا: أكتر من ٧١٠٠ كتاب مقسّمة بالقسم والمؤلف، تدوّر وتقرا وتحمّل في ثانية، وببلاش.';
@@ -274,8 +274,9 @@ async function sendBook(env, chat, kind, id) {
     if (kind === 'n') {
       const b = BOOKS.find((x) => x.id === id) || { title: id, author: '', src: '' };
       const page = b.src || ('https://www.noor-book.com/book/' + id);
-      await sendCover(env, chat, null, b.title, b.author || '');
-      const nl = [b.title, b.author ? '✍️ ' + b.author : '', '📚 المصدر: مكتبة نور', '🔗 ' + page, '📜 التحميل من صفحة المصدر نفسها — راجع الرخصة على الصفحة قبل أي إعادة نشر.'].filter(Boolean).join('\n');
+      const srcName = b.label || 'مكتبة نور';
+      await sendCover(env, chat, b.cover || null, b.title, b.author || '');
+      const nl = [b.title, b.author ? '✍️ ' + b.author : '', '📚 المصدر: ' + srcName, '🔗 ' + page, '📜 التحميل من صفحة المصدر نفسها — راجع الرخصة على الصفحة قبل أي إعادة نشر.'].filter(Boolean).join('\n');
       return tg(env, 'sendMessage', { chat_id: chat, text: nl.slice(0, 3800), reply_markup: MENU });
     }
     if (kind === 'd') {
