@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v51 label 2026-12-07T09:58Z';
+const BUILD = 'welcome-v52 label 2026-12-07T10:06Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.';
@@ -364,6 +364,8 @@ async function searchArchive(q, limit = 5) {
 async function searchGutenberg(q, limit = 4) { return []; }
 
 async function resolve(kind, id) {
+  if (kind === 'f') { const b = BOOKS.find((x) => x.id === id); if (!b) throw new Error('unknown book'); return { cover: b.cover || '', title: b.title, author: b.author || '', blurb: b.desc || '', url: b.src, page: b.src }; }
+
   if (kind === 'h') {
     const b = BOOKS.find((x) => x.id === id);
     if (!b) throw new Error('unknown book');
