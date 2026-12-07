@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v67 diag3 2026-12-07T11:38Z';
+const BUILD = 'welcome-v68 coverfix 2026-12-07T11:41Z';
 
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
@@ -59,7 +59,7 @@ async function sendCover(env, chat, cover, title, author) {
   const cap = (String(title || '') + (author ? '\n' + author : '')).slice(0, 900);
   const tries = [];
   if (cover) tries.push(cover);
-  tries.push(cardUrl(title, author));
+  try { tries.push(cardUrl(title, author)); } catch (e) {}
   for (const p of tries) {
     try { const r = await tg(env, 'sendPhoto', { chat_id: chat, photo: p, caption: cap }); if (r && r.ok) return true; } catch (e) {}
   }
@@ -314,7 +314,7 @@ async function sendBook(env, chat, kind, id) {
     if (blurb) capParts.push(blurb);
     const caption = capParts.join('\n').slice(0, 1000);
     if (kind === 'g') {
-      await sendCover(env, chat, info.cover, title, author);
+      try { await sendCover(env, chat, info.cover, title, author); } catch (e) {}
       const ln = [title, author ? '✍️ ' + author : '', blurb || '', '🔗 صفحة الكتاب على مشروع جوتنبرج:\n' + (info.page || ''), '📜 الكتاب في الملكية العامة في أمريكا — راجع نص الرخصة على صفحة المصدر قبل أي إعادة نشر.'].filter(Boolean).join('\n');
       return tg(env, 'sendMessage', { chat_id: chat, text: ln.slice(0, 3800), reply_markup: MENU });
     }
