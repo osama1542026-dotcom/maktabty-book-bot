@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v49 label 2026-12-07T09:50Z';
+const BUILD = 'welcome-v50 label 2026-12-07T09:56Z';
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
 const BOT_DESC = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.';
@@ -102,7 +102,7 @@ let DUP_COUNT = 0;
 for (const b of BOOKS) { IDSET.add(b.id); IDMAP.set(b.id, b); }
 
 const EXTRA_BASE = 'https://raw.githubusercontent.com/osama1542026-dotcom/maktabty-book-bot/main/';
-const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json', 'extra5.json', 'extra6.json', 'extra7.json', 'extra8.json', 'extra9.json', 'extra10.json', 'extra11.json', 'extra12.json', 'extra13.json', 'extra14.json', 'extra15.json', 'extra16.json', 'extra17.json', 'extra18.json', 'extra19.json'];
+const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json', 'extra5.json', 'extra6.json', 'extra7.json', 'extra8.json', 'extra9.json', 'extra10.json', 'extra11.json', 'extra12.json', 'extra13.json', 'extra14.json', 'extra15.json', 'extra16.json', 'extra17.json', 'extra18.json', 'extra19.json', 'extra20.json'];
 let EXTRA_LOADED = false, EXTRA_COUNT = 0;
 function mergeExtra(data) {
   if (!data) return;
