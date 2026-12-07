@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v59 direct 2026-12-07T10:50Z';
+const BUILD = 'welcome-v60 formdata 2026-12-07T10:53Z';
 const fUrl = (u) => { const s = String(u || ''); const m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/); if (!m) return u; const e = ((s.match(/[?&]ext=(pdf|epub|azw3|mobi)/i) || [0, 'pdf'])[1] || 'pdf').toLowerCase(); return 'https://black-union-061a.osama1542026.workers.dev/f/' + m[1] + '.' + e; };
 
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
@@ -271,23 +271,12 @@ async function sendDocNamed(env, chat, url, title, caption) {
     if (!r.ok || !r.body) return await tg(env, 'sendDocument', { chat_id: chat, document: url, caption });
     const len = Number(r.headers.get('content-length') || 0);
     if (len > 48 * 1024 * 1024) return { ok: false };
-    const boundary = '----b' + Math.random().toString(16).slice(2);
-    const enc = new TextEncoder();
-    const name = safeName(title) + '.pdf';
-    const head = enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n${chat}\r\n--${boundary}\r\nContent-Disposition: form-data; name="caption"\r\n\r\n${caption}\r\n--${boundary}\r\nContent-Disposition: form-data; name="document"; filename="${name}"\r\nContent-Type: application/pdf\r\n\r\n`);
-    const tail = enc.encode(`\r\n--${boundary}--\r\n`);
-    const reader = r.body.getReader();
-    let sent = false;
-    const stream = new ReadableStream({
-      start(c) { c.enqueue(head); },
-      async pull(c) {
-        const { done, value } = await reader.read();
-        if (!done) { c.enqueue(value); return; }
-        if (!sent) { sent = true; c.enqueue(tail); return; }
-        c.close();
-      },
-    });
-    const up = await fetch(API(env.BOT_TOKEN, 'sendDocument'), { method: 'POST', headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }, body: stream });
+    const buf = await r.arrayBuffer();
+    const fd = new FormData();
+    fd.append('chat_id', String(chat));
+    fd.append('caption', caption);
+    fd.append('document', new Blob([buf], { type: 'application/pdf' }), safeName(title) + '.pdf');
+    const up = await fetch(API(env.BOT_TOKEN, 'sendDocument'), { method: 'POST', body: fd });
     const j = await up.json();
     if (j && j.ok) return j;
     return await tg(env, 'sendDocument', { chat_id: chat, document: url, caption });
