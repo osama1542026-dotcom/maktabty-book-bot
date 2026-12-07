@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v69 doctest 2026-12-07T11:44Z';
+const BUILD = 'welcome-v70 sendfile 2026-12-07T11:39Z';
 
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
@@ -274,7 +274,7 @@ async function sendDocNamed(env, chat, url, title, caption) {
     const fd = new FormData();
     fd.append('chat_id', String(chat));
     fd.append('caption', caption);
-    const fn0 = (safeName(title).replace(/[^\x20-\x7E]/g, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40)) || 'maktabty-book'; fd.append('document', new Blob([buf], { type: 'application/pdf' }), fn0 + '.pdf');
+    const fn0 = (safeName(title).replace(/[^\x20-\x7E]/g, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40)) || 'maktabty-book'; const extm = ((String(r.headers.get('content-disposition') || '').match(/\.(pdf|epub|azw3|mobi)/i) || ['.pdf'])[0] || '.pdf').toLowerCase(); const ct2 = extm === '.epub' ? 'application/epub+zip' : (extm === '.azw3' ? 'application/vnd.amazon.ebook' : (extm === '.mobi' ? 'application/x-mobipocket-ebook' : 'application/pdf')); fd.append('document', new Blob([buf], { type: ct2 }), fn0 + extm);
     const up = await fetch(API(env.BOT_TOKEN, 'sendDocument'), { method: 'POST', body: fd });
     const j = await up.json();
     if (j && j.ok) return j;
@@ -637,7 +637,6 @@ export default {
       await run('search:noresult', (e2) => T(e2, 'zzzqqqxxxx'));
       return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json' } });
     }
-    if (url.pathname === '/dt2') { await ensureCatalog(); const out = []; for (const id of (url.searchParams.get('ids') || '').split(',').filter(Boolean)) { const b = BOOKS.find((x) => x.id === id) || {}; const rec = { id, kind: b.kind }; try { const info = await resolve(b.kind || 'f', id); const rr = await sendDocNamed(env, Number(url.searchParams.get('chat') || 0), info.url, info.title, String(info.title || '').slice(0, 60)); rec.ok = !!(rr && rr.ok); rec.fname = (rr && rr.result && rr.result.document && rr.result.document.file_name) || ''; rec.size = (rr && rr.result && rr.result.document && rr.result.document.file_size) || 0; } catch (e) { rec.err = String(e && e.message); } out.push(rec); } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/health/sources') { const out = {}; try { const r = await fetch('https://gutendex.com/books?languages=ar&page=1', { signal: AbortSignal.timeout(8000) }); out.gutendex = { status: r.status, count: r.ok ? (await r.json()).count : null }; } catch (e) { out.gutendex = { error: String(e && e.message) }; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
