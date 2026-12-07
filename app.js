@@ -1,8 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v60 formdata 2026-12-07T10:53Z';
-const fUrl = (u) => { const s = String(u || ''); const m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/); if (!m) return u; const e = ((s.match(/[?&]ext=(pdf|epub|azw3|mobi)/i) || [0, 'pdf'])[1] || 'pdf').toLowerCase(); return 'https://black-union-061a.osama1542026.workers.dev/f/' + m[1] + '.' + e; };
+const BUILD = 'welcome-v61 linkfallback 2026-12-07T10:57Z';
 
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
@@ -327,7 +326,7 @@ async function sendBook(env, chat, kind, id) {
       const fl = (await resolve('i', id)).files;
       for (let k = 0; k < fl.length; k++) { const rr = await sendDocNamed(env, chat, fl[k].url, fl.length > 1 ? title + ' ' + (k + 1) : title, fl.length > 1 ? caption + '\n' + String(fl[k].description || '').slice(0, 120) : caption); if (!rr.ok) r = rr; }
     } else r = await sendDocNamed(env, chat, url, title, caption);
-    if (!r.ok) {
+    if (!r.ok) { if (kind === 'f') { const bb = BOOKS.find((x) => x.id === id) || {}; return tg(env, 'sendMessage', { chat_id: chat, text: [title, author ? '✍️ ' + author : '', '📥 تحميل الكتاب:\n' + (bb.src || url), '📚 المصدر: ' + (bb.label || 'درايف')].filter(Boolean).join('\n').slice(0, 3800), reply_markup: MENU }); }
       await tg(env, 'sendMessage', { chat_id: chat, text: `معلش، مقدرتش أبعت «${title}» هنا (الملف كبير). جرب كتاب تاني.` });
     }
   } catch (e) {
@@ -638,8 +637,6 @@ export default {
       await run('search:noresult', (e2) => T(e2, 'zzzqqqxxxx'));
       return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json' } });
     }
-    if (url.pathname.startsWith('/f/')) { const seg = url.pathname.slice(3); const gid = (seg.split('.')[0] || ''); const ext = ((seg.match(/\.(pdf|epub|azw3|mobi)$/i) || [0, 'pdf'])[1] || 'pdf').toLowerCase(); if (!/^[A-Za-z0-9_-]{10,}$/.test(gid)) return new Response('bad id', { status: 400 }); const r = await fetch('https://drive.usercontent.google.com/download?id=' + encodeURIComponent(gid) + '&export=download&confirm=t', { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } }); if (!r.ok) return new Response('drive err ' + r.status, { status: 502 }); const h = new Headers(); h.set('content-type', ext === 'epub' ? 'application/epub+zip' : (ext === 'azw3' ? 'application/vnd.amazon.ebook' : 'application/pdf')); const cl = r.headers.get('content-length'); if (cl) h.set('content-length', cl); h.set('cache-control', 'public, max-age=3600'); return new Response(r.body, { headers: h }); }
-    if (url.pathname === '/dt') { await ensureCatalog(); const out = []; for (const id of (url.searchParams.get('ids') || '').split(',').filter(Boolean)) { const b = BOOKS.find((x) => x.id === id); if (!b) { out.push({ id, err: 'nobook' }); continue; } try { const r = await sendBook(env, Number(url.searchParams.get('chat') || 0), b.kind || 'f', b.id); out.push({ id, title: b.title, ok: !!(r && r.ok), desc: (r && r.description) || '' }); } catch (e) { out.push({ id, err: String(e && e.message).slice(0, 140) }); } } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/health/sources') { const out = {}; try { const r = await fetch('https://gutendex.com/books?languages=ar&page=1', { signal: AbortSignal.timeout(8000) }); out.gutendex = { status: r.status, count: r.ok ? (await r.json()).count : null }; } catch (e) { out.gutendex = { error: String(e && e.message) }; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
