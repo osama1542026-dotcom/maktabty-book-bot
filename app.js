@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v58 dtbook 2026-12-07T10:48Z';
+const BUILD = 'welcome-v59 direct 2026-12-07T10:50Z';
 const fUrl = (u) => { const s = String(u || ''); const m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/); if (!m) return u; const e = ((s.match(/[?&]ext=(pdf|epub|azw3|mobi)/i) || [0, 'pdf'])[1] || 'pdf').toLowerCase(); return 'https://black-union-061a.osama1542026.workers.dev/f/' + m[1] + '.' + e; };
 
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
@@ -366,7 +366,7 @@ async function searchArchive(q, limit = 5) {
 async function searchGutenberg(q, limit = 4) { return []; }
 
 async function resolve(kind, id) {
-  if (kind === 'f') { const b = BOOKS.find((x) => x.id === id); if (!b) throw new Error('unknown book'); return { cover: b.cover || '', title: b.title, author: b.author || '', blurb: b.desc || '', url: fUrl(b.src), page: b.src }; }
+  if (kind === 'f') { const b = BOOKS.find((x) => x.id === id); if (!b) throw new Error('unknown book'); return { cover: b.cover || '', title: b.title, author: b.author || '', blurb: b.desc || '', url: b.src, page: b.src }; }
 
   if (kind === 'h') {
     const b = BOOKS.find((x) => x.id === id);
