@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v78 clean 2026-12-09T05:05Z';
+const BUILD = 'welcome-v79 nodiag 2026-12-09T05:10Z';
 let LASTCH = 0;
 const FILEIDS = new Map();
 
@@ -599,51 +599,8 @@ export default {
     if (url.pathname === '/card.svg') return new Response(cardSvg(url.searchParams.get('t') || '', url.searchParams.get('a') || ''), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/version') return new Response('build: ' + BUILD);
     if (url.pathname === '/health') { await ensureCatalog(); return new Response(JSON.stringify({ build: BUILD, books: BOOKS.length, extra: EXTRA_COUNT, dups: DUP_COUNT, dict: catPool('dict').length, psychology: catPool('psychology').length, philosophy: catPool('philosophy').length, politics: catPool('politics').length, stories: catPool('stories').length }), { headers: { 'content-type': 'application/json' } }); }
-    if (url.pathname === '/selftest') {
-      await ensureCatalog();
-      const res = [];
-      const run = async (label, fn) => {
-        const env2 = { ...env, __testlog: [] };
-        let err = '';
-        try { await fn(env2); } catch (e) { err = String(e && e.message).slice(0, 80); }
-        const c = env2.__testlog[0] || {};
-        res.push({ step: label, api: c.m || (err ? 'ERR' : ''), text: c.t || err, kb: !!c.kb, rows: c.n || 0, msgs: env2.__testlog.length, logs: env2.__testlog.map((x) => x.t) });
-      };
-      SEEN.add(999);
-      const T = (env2, t) => onText(env2, 999, t, null);
-      const from = Number(url.searchParams.get('from') || 0), to = Number(url.searchParams.get('to') || 999);
-      const steps = [];
-      for (const row of (MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
-      for (const row of (ADULT_MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
-      for (const row of (REL_MENU.keyboard || [])) for (const b of row) steps.push([b.text, (e2) => T(e2, b.text)]);
-      const bn = BOOKS.find((b) => b.kind === 'n'); const bw = BOOKS.find((b) => b.kind === 'w');
-      if (bn) await run('book:noor', (e2) => sendBook(e2, 999, 'n', bn.id));
-      if (bw) await run('book:wiki', (e2) => sendBook(e2, 999, 'w', bw.id));
-      await run('cmd:start', (e2) => T(e2, '/start'));
-      await run('sect:stories', (e2) => showStories(e2, 999));
-      await run('sect:dict', (e2) => showDict(e2, 999));
-      const bdict = BOOKS.find((b) => b.cats.includes('dict'));
-      if (bdict) await run('book:dict', (e2) => sendBook(e2, 999, 'n', bdict.id));
-      const bd = BOOKS.find((b) => b.kind === 'd');
-      if (bd) await run('book:story', (e2) => sendBook(e2, 999, 'd', bd.id));
-      const bl = [...BOOKS].reverse().find((b) => b.kind === 'n');
-      if (bl) await run('book:waqfeya', (e2) => sendBook(e2, 999, 'n', bl.id));
-      for (const st of steps.slice(from, to)) await run(st[0], st[1]);
-      if (to < 999) return new Response(JSON.stringify({ total: steps.length, ran: res.length, res }), { headers: { 'content-type': 'application/json' } });
-      await run('hub:category', (e2) => { STATE.set(999, { lvl: 'h', off: 0 }); return T(e2, '📚 ' + CATALOG[0][0] + ' (' + catPool(CATALOG[0][1]).length + ') 〔c:0〕'); });
-      await run('cat:كل الكتب', (e2) => { STATE.set(999, { lvl: 's', cat: 'politics', label: '🗳️ السياسة', off: 0 }); return T(e2, '📚 كل الكتب'); });
-      await run('cat:حسب المؤلف', (e2) => { STATE.set(999, { lvl: 's', cat: 'politics', label: '🗳️ السياسة', off: 0 }); return T(e2, '✍️ حسب المؤلف'); });
-      await run('nav:المزيد(f)', (e2) => { STATE.set(999, { lvl: 'f', cat: 'politics', off: 0 }); return T(e2, 'المزيد ➡️'); });
-      await run('nav:رجوع للمؤلفين', (e2) => { STATE.set(999, { lvl: 'b', cat: 'politics', author: 'x', off: 0 }); return T(e2, 'رجوع للمؤلفين ↩️'); });
-      await run('nav:رجوع للمجالات', (e2) => { STATE.set(999, { lvl: 's', cat: 'politics', label: '🗳️ السياسة', off: 0 }); return T(e2, 'رجوع للمجالات ↩️'); });
-      await run('nav:رجوع للأقسام الدينية', (e2) => T(e2, 'رجوع للأقسام الدينية ↩️'));
-      await run('search:noresult', (e2) => T(e2, 'zzzqqqxxxx'));
-      return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json' } });
-    }
+
     if (url.pathname === '/health/sources') { const out = {}; try { const r = await fetch('https://gutendex.com/books?languages=ar&page=1', { signal: AbortSignal.timeout(8000) }); out.gutendex = { status: r.status, count: r.ok ? (await r.json()).count : null }; } catch (e) { out.gutendex = { error: String(e && e.message) }; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
-    if (url.pathname === '/wh') { const r = await fetch(API(env.BOT_TOKEN, 'getWebhookInfo')); const j = await r.json(); return new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json' } }); }
-    if (url.pathname === '/lastch') { return new Response(JSON.stringify({ channel: LASTCH }), { headers: { 'content-type': 'application/json' } }); }
-    if (url.pathname === '/fixwh') { const w = await fetch(API(env.BOT_TOKEN, 'getWebhookInfo')); const wj = await w.json(); const cur = (wj && wj.result && wj.result.url) || (WORKER + '/hook'); const body = { url: cur, allowed_updates: ['message', 'callback_query', 'channel_post'] }; if (env.WEBHOOK_SECRET) body.secret_token = env.WEBHOOK_SECRET; const r = await fetch(API(env.BOT_TOKEN, 'setWebhook'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return new Response(await r.text(), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
     await ensureCatalog();
