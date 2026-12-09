@@ -1,7 +1,9 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v74 whfix 2026-12-09T04:18Z';
+const BUILD = 'welcome-v76 lastch+fileids 2026-12-09T04:45Z';
+let LASTCH = 0;
+const FILEIDS = new Map();
 
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
@@ -135,6 +137,7 @@ async function ensureCatalog() {
   try {
     const rs = await Promise.allSettled(EXTRA_FILES.map((f) => fetch(EXTRA_BASE + f + '?v=' + encodeURIComponent(BUILD), { cf: { cacheTtl: 300, cacheEverything: true } })));
     for (const x of rs) { if (x.status === 'fulfilled' && x.value && x.value.ok) { try { mergeExtra(await x.value.json()); } catch (e) {} } }
+    try { const rf = await fetch(EXTRA_BASE + 'fileids.json?v=' + encodeURIComponent(BUILD), { cf: { cacheTtl: 300, cacheEverything: true } }); if (rf.ok) { const jf = await rf.json(); for (const k in (jf.ids || {})) FILEIDS.set(k, jf.ids[k]); } } catch (e) {}
     for (const b of BOOKS) tagTrans(b);
   } catch (e) { EXTRA_LOADED = false; }
 }
@@ -325,7 +328,7 @@ async function sendBook(env, chat, kind, id) {
       r = { ok: true };
       const fl = (await resolve('i', id)).files;
       for (let k = 0; k < fl.length; k++) { const rr = await sendDocNamed(env, chat, fl[k].url, fl.length > 1 ? title + ' ' + (k + 1) : title, fl.length > 1 ? caption + '\n' + String(fl[k].description || '').slice(0, 120) : caption); if (!rr.ok) r = rr; }
-    } else r = await sendDocNamed(env, chat, url, title, caption);
+    } else { const fid = kind === 'f' ? FILEIDS.get(id) : ''; r = fid ? await tg(env, 'sendDocument', { chat_id: chat, document: fid, caption: String(title || '').slice(0, 200) }) : await sendDocNamed(env, chat, url, title, caption); }
     if (!r.ok) { if (kind === 'f') { const bb = BOOKS.find((x) => x.id === id) || {}; return tg(env, 'sendMessage', { chat_id: chat, text: [title, author ? '✍️ ' + author : '', '📥 تحميل الكتاب:\n' + (bb.src || url), '📚 المصدر: ' + (bb.label || 'درايف')].filter(Boolean).join('\n').slice(0, 3800), reply_markup: MENU }); }
       await tg(env, 'sendMessage', { chat_id: chat, text: `معلش، مقدرتش أبعت «${title}» هنا (الملف كبير). جرب كتاب تاني.` });
     }
@@ -640,12 +643,13 @@ export default {
     if (url.pathname === '/health/sources') { const out = {}; try { const r = await fetch('https://gutendex.com/books?languages=ar&page=1', { signal: AbortSignal.timeout(8000) }); out.gutendex = { status: r.status, count: r.ok ? (await r.json()).count : null }; } catch (e) { out.gutendex = { error: String(e && e.message) }; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/chan') { await ensureCatalog(); const cid = url.searchParams.get('chat') || ''; const out = []; for (const id of (url.searchParams.get('ids') || '').split(',').filter(Boolean)) { const b = BOOKS.find((x) => x.id === id) || {}; const rec = { id }; try { const info = await resolve('f', id); const r0 = await fetch(info.url, { headers: { 'user-agent': 'Mozilla/5.0' } }); if (!r0.ok || !r0.body) { rec.err = 'drive ' + r0.status; out.push(rec); continue; } const buf = await r0.arrayBuffer(); const fn0 = (safeName(info.title).replace(/[^\x20-\x7E]/g, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40)) || 'maktabty-book'; const extm = ((String(r0.headers.get('content-disposition') || '').match(/\.(pdf|epub|azw3|mobi)/i) || ['.pdf'])[0] || '.pdf').toLowerCase(); const ct2 = extm === '.epub' ? 'application/epub+zip' : (extm === '.azw3' ? 'application/vnd.amazon.ebook' : 'application/pdf'); const fd = new FormData(); fd.append('chat_id', String(cid)); fd.append('caption', String(info.title || '').slice(0, 80)); fd.append('document', new Blob([buf], { type: ct2 }), fn0 + extm); const up = await fetch(API(env.BOT_TOKEN, 'sendDocument'), { method: 'POST', body: fd }); const j = await up.json(); rec.ok = !!(j && j.ok); rec.file_id = (j && j.result && j.result.document && j.result.document.file_id) || ''; rec.err = (j && j.description) || ''; } catch (e) { rec.err = String(e && e.message).slice(0, 140); } out.push(rec); } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/wh') { const r = await fetch(API(env.BOT_TOKEN, 'getWebhookInfo')); const j = await r.json(); return new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json' } }); }
+    if (url.pathname === '/lastch') { return new Response(JSON.stringify({ channel: LASTCH }), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname === '/fixwh') { const w = await fetch(API(env.BOT_TOKEN, 'getWebhookInfo')); const wj = await w.json(); const cur = (wj && wj.result && wj.result.url) || (WORKER + '/hook'); const body = { url: cur, allowed_updates: ['message', 'callback_query', 'channel_post'] }; if (env.WEBHOOK_SECRET) body.secret_token = env.WEBHOOK_SECRET; const r = await fetch(API(env.BOT_TOKEN, 'setWebhook'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return new Response(await r.text(), { headers: { 'content-type': 'application/json' } }); }
     if (url.pathname !== '/hook' || req.method !== 'POST') return new Response('ok');
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
     await ensureCatalog();
     const u = await req.json();
-    if (u.channel_post) { const cid = u.channel_post.chat.id; await tg(env, 'sendMessage', { chat_id: cid, text: '✅ تم توصيل القناة. رقمها: ' + cid }); await tg(env, 'sendMessage', { chat_id: 1005726325, text: 'رقم قناة الملفات: ' + cid }); return new Response(JSON.stringify({ ok: true, channel: cid }), { headers: { 'content-type': 'application/json' } }); }
+    if (u.channel_post) { const cid = u.channel_post.chat.id; LASTCH = cid; await tg(env, 'sendMessage', { chat_id: cid, text: '✅ تم توصيل القناة. رقمها: ' + cid }); await tg(env, 'sendMessage', { chat_id: 1005726325, text: 'رقم قناة الملفات: ' + cid }); return new Response(JSON.stringify({ ok: true, channel: cid }), { headers: { 'content-type': 'application/json' } }); }
     const from = (u.message && u.message.from) || (u.callback_query && u.callback_query.from);
     if (!from) return new Response('ok');
     try {
