@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v80 selfdev 2026-12-09T05:15Z';
+const BUILD = 'welcome-v81 autofiles 2026-12-09T13:40Z';
 let LASTCH = 0;
 const FILEIDS = new Map();
 
@@ -137,7 +137,9 @@ async function ensureCatalog() {
   if (EXTRA_LOADED) return;
   EXTRA_LOADED = true;
   try {
-    const rs = await Promise.allSettled(EXTRA_FILES.map((f) => fetch(EXTRA_BASE + f + '?v=' + encodeURIComponent(BUILD), { cf: { cacheTtl: 300, cacheEverything: true } })));
+    let FILES = EXTRA_FILES.slice();
+    try { const probes = []; for (let i = 22; i <= 40; i++) probes.push('extra' + i + '.json'); const pr = await Promise.allSettled(probes.map((f) => fetch(EXTRA_BASE + f + '?v=' + encodeURIComponent(BUILD), { cf: { cacheTtl: 300, cacheEverything: true } }))); pr.forEach((x, k) => { if (x.status === 'fulfilled' && x.value && x.value.ok) FILES.push(probes[k]); }); } catch (e) {}
+    const rs = await Promise.allSettled(FILES.map((f) => fetch(EXTRA_BASE + f + '?v=' + encodeURIComponent(BUILD), { cf: { cacheTtl: 300, cacheEverything: true } })));
     for (const x of rs) { if (x.status === 'fulfilled' && x.value && x.value.ok) { try { mergeExtra(await x.value.json()); } catch (e) {} } }
     try { const rf = await fetch(EXTRA_BASE + 'fileids.json?v=' + encodeURIComponent(BUILD), { cf: { cacheTtl: 300, cacheEverything: true } }); if (rf.ok) { const jf = await rf.json(); for (const k in (jf.ids || {})) FILEIDS.set(k, jf.ids[k]); } } catch (e) {}
     for (const b of BOOKS) tagTrans(b);
