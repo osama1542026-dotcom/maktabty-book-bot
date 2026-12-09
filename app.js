@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v71 batch 2026-12-07T11:45Z';
+const BUILD = 'welcome-v72 channel 2026-12-09T04:10Z';
 
 const CAT_KB = { inline_keyboard: [['روايات', 'تنمية'], ['قصص', 'تاريخ'], ['قانون', 'كتب دينية'], ['روايات مترجمة', 'قصص أطفال']].map((r) => r.map((t) => ({ text: t, callback_data: 'c:' + t }))) };
 const WELCOME = '📚 مكتبتي — من أكبر مكتبات الكتب الإلكترونية على تليجرام: أكثر من __K__ كتاب بين التحميل والقراءة على الموقع، مقسّمة بالقسم والمؤلف، وببلاش.\n\nالأقسام تحت: روايات، قصص وروايات للكبار، قصص أطفال، روايات مترجمة، علم النفس، الفلسفة، تنمية، تاريخ، قانون، كتب دينية، 🗳️ السياسة، 🕵️ قصص دفتر المفتش، و📚 كل المجالات.\n\nاكتب اسم كتاب أو مؤلف، أو اختار من تحت 👇';
@@ -642,6 +642,7 @@ export default {
     if (req.headers.get('x-telegram-bot-api-secret-token') !== env.WEBHOOK_SECRET) return new Response('no', { status: 403 });
     await ensureCatalog();
     const u = await req.json();
+    if (u.channel_post) { const cid = u.channel_post.chat.id; await tg(env, 'sendMessage', { chat_id: cid, text: '✅ تم توصيل القناة. رقمها: ' + cid }); await tg(env, 'sendMessage', { chat_id: 1005726325, text: 'رقم قناة الملفات: ' + cid }); return new Response(JSON.stringify({ ok: true, channel: cid }), { headers: { 'content-type': 'application/json' } }); }
     const from = (u.message && u.message.from) || (u.callback_query && u.callback_query.from);
     if (!from) return new Response('ok');
     try {
