@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v79 nodiag 2026-12-09T05:10Z';
+const BUILD = 'welcome-v80 selfdev 2026-12-09T05:15Z';
 let LASTCH = 0;
 const FILEIDS = new Map();
 
@@ -86,7 +86,7 @@ const CATS = {
   'نقد': ['literary.criticism'], 'قصص طويله': ['literature'], 'كتب دينيه': ['religions'], 'علم النفس': ['psychology'], 'الفلسفه': ['philosophy'], 'كتب فلسفه': ['philosophy'],
 };
 
-const MENU = { keyboard: [[{ text: '📖 الروايات والقصص' }, { text: '🕌 كتب دينية' }], [{ text: '🧠 علم النفس' }, { text: '🏛️ الفلسفة' }], [{ text: '📜 تاريخ' }, { text: '🗳️ السياسة' }], [{ text: '🎈 قصص أطفال' }, { text: '🕵️ قصص دفتر المفتش' }], [{ text: '⚖️ قانون' }, { text: '📖 قواميس ومعاجم' }], [{ text: '📚 كل المجالات' }]], resize_keyboard: true, is_persistent: true };
+const MENU = { keyboard: [[{ text: '📖 الروايات والقصص' }, { text: '🕌 كتب دينية' }], [{ text: '🧠 علم النفس' }, { text: '🏛️ الفلسفة' }], [{ text: '📜 تاريخ' }, { text: '🗳️ السياسة' }], [{ text: '🎈 قصص أطفال' }, { text: '🕵️ قصص دفتر المفتش' }], [{ text: '⚖️ قانون' }, { text: '📖 قواميس ومعاجم' }], [{ text: '🌱 تنمية بشرية' }, { text: '📚 كل المجالات' }]], resize_keyboard: true, is_persistent: true };
 const ADULT = [['روايات', 'روايات', '📚'], ['روايات مترجمه', 'روايات مترجمة', '🌍'], ['قصص طويله', 'أدب وقصص طويلة', '📖'], ['بوليسي', 'بوليسي', '🕵️'], ['خيال علمي', 'خيال علمي', '🚀'], ['مسرحيات', 'مسرحيات', '🎭']];
 const ADULT_MENU = { keyboard: [[{ text: '📚 روايات' }, { text: '🌍 روايات مترجمة' }], [{ text: '📖 أدب وقصص طويلة' }, { text: '🕵️ بوليسي' }], [{ text: '🚀 خيال علمي' }, { text: '🎭 مسرحيات' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true };
 const showAdult = (env, chat) => tg(env, 'sendMessage', { chat_id: chat, text: '📕 قصص وروايات للكبار — حاجة تانية خالص غير قصص الأطفال.\nروايات كاملة وقصص طويلة ومسرحيات وبوليسي وخيال علمي. اختار النوع من تحت 👇', reply_markup: ADULT_MENU });
@@ -98,6 +98,8 @@ function tagTrans(b) {
   if (b.cats.some((c) => FICT.includes(c)) && FOREIGN.some((f) => norm(b.author).includes(f))) b.cats.push('translated');
 }
 for (const b of BOOKS) tagTrans(b);
+const SELFDEV = ["92815806","82064868","51493058","38473814","72614757","72819315","95038270","30903814","29419353","51846050","80637930","74757291","74969797","91936096","29150372","47281708","96495040"];
+const SELFDEV_SET = new Set(SELFDEV);
 const IDSET = new Set();
 const IDMAP = new Map();
 const SRCSET = new Set();
@@ -204,6 +206,7 @@ const sectKeyByCat = (cat) => Object.keys(SECT).find((k) => SECT[k][0] === cat) 
 const SECT_ALIAS = { 'نفس': 'علم النفس', 'سيكولوجيه': 'علم النفس', 'فلسفه': 'الفلسفة', 'سياسه': 'السياسة' };
 const CATALOG = [['روايات', 'novels'], ['أدب وقصص', 'literature'], ['قصص أطفال', 'children.stories'], ['شعر', 'poetry'], ['مسرحيات', 'plays'], ['بوليسي', 'detective.fiction'], ['خيال علمي', 'science.fiction'], ['نقد أدبي', 'literary.criticism'], ['رحلات', 'travel.literature'], ['تاريخ', 'history'], ['تراجم وسير', 'biographies'], ['فلسفة', 'philosophy'], ['علم نفس', 'psychology'], ['علوم اجتماعية', 'social.sciences'], ['اقتصاد', 'economics'], ['سياسة', 'politics'], ['إدارة أعمال', 'business'], ['علوم', 'science'], ['تكنولوجيا', 'technology'], ['جغرافيا', 'geography'], ['فنون', 'arts'], ['ألسنيات', 'linguistics'], ['صحة', 'health'], ['بيئة', 'environmental.sciences'], ['أديان', 'religions']];
 CATALOG.push(['قواميس ومعاجم', 'dict']);
+CATALOG.push(['تنمية بشرية', 'selfdev']);
 function showCat(env, chat, cat, label) {
   STATE.set(chat, { lvl: 's', cat, label, off: 0 });
   return tg(env, 'sendMessage', { chat_id: chat, text: `${label}: ${catPool(cat).length} كتاب — من مصادر مجانية قانونية.\nاختار من تحت 👇`, reply_markup: { keyboard: [[{ text: '📚 كل الكتب' }, { text: '✍️ حسب المؤلف' }], [{ text: 'رجوع للمجالات ↩️' }]], resize_keyboard: true, is_persistent: true } });
@@ -256,7 +259,7 @@ function flatKb(cat, off) {
 
 const UNK = 'مؤلفون متنوعون';
 const auName = (b) => (b.author && b.author.trim()) || UNK;
-function catPool(cat) { const cats = CATS[cat] || [cat]; return BOOKS.filter((b) => b.cats.some((c) => cats.includes(c))); }
+function catPool(cat) { if (cat === 'selfdev') return BOOKS.filter((b) => SELFDEV_SET.has(String(b.id))); const cats = CATS[cat] || [cat]; return BOOKS.filter((b) => b.cats.some((c) => cats.includes(c))); }
 function authorList(cat) {
   const m = new Map();
   for (const b of catPool(cat)) { const k = auName(b); m.set(k, (m.get(k) || 0) + 1); }
@@ -506,6 +509,7 @@ async function onText(env, chat, text, msg) {
   if (bkey(q) === bkey('حسب المؤلف')) { const sty = STATE.get(chat); if (!sty) return tg(env, 'sendMessage', { chat_id: chat, text: 'اختار مجال من تحت 👇', reply_markup: MENU }); STATE.set(chat, { lvl: 'a', cat: sty.cat, off: 0, adult: sty.adult, label: sty.label }); const r = authorKb(sty.cat, 0); return tg(env, 'sendMessage', { chat_id: chat, text: `${catPool(sty.cat).length} كتاب عند ${r.total} مؤلف. اختار مؤلف 👇`, reply_markup: r.kb }); }
   if (bkey(q) === bkey('تاريخ') || bkey(q) === bkey('كتب تاريخ') || bkey(q) === bkey('مجال تاريخ')) return showCat(env, chat, 'history', '📜 تاريخ');
   if (['قصص أطفال', 'قصص الاطفال', 'أطفال', 'قصص اطفال'].some((x) => bkey(q) === bkey(x))) return showCat(env, chat, 'children.stories', '🎈 قصص أطفال');
+  if (['تنمية بشرية','تنمية بشريه','تنمية','كتب تنمية بشرية','تطوير الذات'].some((x) => bkey(q) === bkey(x))) { STATE.delete(chat); return showCat(env, chat, 'selfdev', '🌱 تنمية بشرية'); }
   const fk = fieldKey(q);
   if (fk) {
     STATE.set(chat, { lvl: 'a', cat: fk, off: 0 });
