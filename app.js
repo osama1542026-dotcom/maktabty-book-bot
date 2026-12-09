@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v87 nohome 2026-12-09T16:40Z';
+const BUILD = 'welcome-v88 archivesend 2026-12-09T17:05Z';
 let LASTCH = 0;
 const FILEIDS = new Map();
 
@@ -125,7 +125,8 @@ function mergeExtra(data) {
     if (dupKey && !keepCurated) { if (SRCSET.has(dupKey)) { DUP_COUNT++; continue; } SRCSET.add(dupKey); }
     const nb = { id, kind: String(row[4] || 'h'), src: String(row[5] || ''), cover: String(row[6] || ''), label: String(row[7] || ''), desc: String(row[8] || ''), title: String(row[1] || ''), author: String(row[2] || ''), cats: String(row[3] || '').split(' :: '), key: norm(row[1] + ' ' + (row[2] || '')) };
     const _u = nb.src.indexOf('archive.org/details/')>-1 ? nb.src.split('archive.org/details/')[1].split('?')[0].split('#')[0].replace(/\/$/,'') : '';
-    if (nb.kind === 'n' && _u && decodeURIComponent(_u) === nb.id) nb.kind = 'a';
+    // archive-send: every archive.org row keeps its item id and is delivered as the PDF file
+    if (_u) { nb.arid = decodeURIComponent(_u); nb.kind = 'a'; }
     BOOKS.push(nb); IDSET.add(id); IDMAP.set(id, nb);
     EXTRA_COUNT++;
   }
@@ -340,6 +341,7 @@ async function sendBook(env, chat, kind, id) {
       await tg(env, 'sendMessage', { chat_id: chat, text: `معلش، مقدرتش أبعت «${title}» هنا (الملف كبير). جرب كتاب تاني.` });
     }
   } catch (e) {
+    if (kind === 'a') { const _fb = BOOKS.find((x) => x.id === id) || {}; try { await tg(env, 'sendMessage', { chat_id: chat, text: [_fb.title || '', '📥 صفحة الكتاب على أرشيف.أورج:\n' + (_fb.src || ('https://archive.org/details/' + (_fb.arid || id))), '📚 المصدر: أرشيف.أورج'].filter(Boolean).join('\n').slice(0, 3800), reply_markup: MENU }); return; } catch (e3) {} }
     await tg(env, 'sendMessage', { chat_id: chat, text: `حصلت مشكلة (${e.message}). جرب كتاب تاني.` });
   }
 }
@@ -394,17 +396,19 @@ async function resolve(kind, id) {
     return { cover: f['image/jpeg'] || '', title: j.title || 'gutenberg-' + id, author: au, blurb: cut((j.subjects || []).slice(0, 2).join(' · '), 160), url, page: `https://www.gutenberg.org/ebooks/${id}` };
   }
   if (kind === 'a') {
-    const md = await (await fetch(`https://archive.org/metadata/${id}`)).json();
+    const _bb = BOOKS.find((x) => x.id === id) || {};
+    const aid = _bb.arid || id;
+    const md = await (await fetch(`https://archive.org/metadata/${aid}`)).json();
     const files = (md.files || []).filter((f) => /\.(pdf|epub)$/i.test(f.name) && !f.private);
     files.sort((a, b) => (/\.pdf$/i.test(a.name) ? 0 : 1) - (/\.pdf$/i.test(b.name) ? 0 : 1) || Number(a.size || 0) - Number(b.size || 0));
     if (!files.length) throw new Error('no downloadable file');
-    let t = (md.metadata || {}).title || id;
+    let t = (md.metadata || {}).title || aid;
     if (Array.isArray(t)) t = t[0];
     let au = (md.metadata || {}).creator || '';
     if (Array.isArray(au)) au = au[0];
     let bl = (md.metadata || {}).description || '';
     if (Array.isArray(bl)) bl = bl[0];
-    return { cover: `https://archive.org/services/img/${id}`, title: String(t), author: String(au || ''), blurb: cut(bl, 260), url: `https://archive.org/download/${id}/${encodeURIComponent(files[0].name)}`, page: `https://archive.org/details/${id}` };
+    return { cover: `https://archive.org/services/img/${aid}`, title: String(t), author: String(au || ''), blurb: cut(bl, 260), url: `https://archive.org/download/${aid}/${encodeURIComponent(files[0].name)}`, page: `https://archive.org/details/${aid}` };
   }
   throw new Error('bad kind');
 }
