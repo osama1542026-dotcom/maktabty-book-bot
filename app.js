@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v82 autofiles2 2026-12-09T13:45Z';
+const BUILD = 'welcome-v83 extra22 2026-12-09T13:52Z';
 let LASTCH = 0;
 const FILEIDS = new Map();
 
@@ -107,7 +107,7 @@ let DUP_COUNT = 0;
 for (const b of BOOKS) { IDSET.add(b.id); IDMAP.set(b.id, b); }
 
 const EXTRA_BASE = 'https://raw.githubusercontent.com/osama1542026-dotcom/maktabty-book-bot/main/';
-const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json', 'extra5.json', 'extra6.json', 'extra7.json', 'extra8.json', 'extra9.json', 'extra10.json', 'extra11.json', 'extra12.json', 'extra13.json', 'extra14.json', 'extra15.json', 'extra16.json', 'extra17.json', 'extra18.json', 'extra19.json', 'extra20.json', 'extra21.json'];
+const EXTRA_FILES = ['extra.json', 'extra2.json', 'extra3.json', 'extra4.json', 'extra5.json', 'extra6.json', 'extra7.json', 'extra8.json', 'extra9.json', 'extra10.json', 'extra11.json', 'extra12.json', 'extra13.json', 'extra14.json', 'extra15.json', 'extra16.json', 'extra17.json', 'extra18.json', 'extra19.json', 'extra20.json', 'extra21.json', 'extra22.json'];
 let EXTRA_LOADED = false, EXTRA_COUNT = 0;
 function mergeExtra(data) {
   if (!data) return;
