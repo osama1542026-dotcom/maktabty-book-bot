@@ -1,7 +1,7 @@
 const API = (t, m) => `https://api.telegram.org/bot${t}/${m}`;
 const HELP = 'ابعتلي اسم كتاب أو مؤلف أو مجال (أدب، تاريخ، فلسفة، علوم، نفس، أطفال، شعر، مسرحيات، بوليسي...) وأنا أجيبلك الكتاب PDF من المصادر المجانية القانونية: هنداوي، أرشيف الإنترنت، مشروع جوتنبرج.\nوفي أقسام تحت: قصص وروايات للكبار، قصص أطفال، علم النفس، الفلسفة، كتب دينية، وقانون.';
 
-const BUILD = 'welcome-v86 filesonly 2026-12-09T16:18Z';
+const BUILD = 'welcome-v87 nohome 2026-12-09T16:40Z';
 let LASTCH = 0;
 const FILEIDS = new Map();
 
@@ -115,6 +115,8 @@ function mergeExtra(data) {
     const id = String(row[0] || '');
     if (!id || IDSET.has(id)) continue;
     const srcU = String(row[5] || '');
+    // nohome-filter: drop rows whose link is the noor homepage
+    if (srcU.replace(/\/$/, '') === 'https://www.noor-book.com') continue;
     let dupKey = '';
     const mRev = srcU.match(/book\/review\/(\d+)/);
     if (mRev) dupKey = 'noor:' + mRev[1];
